@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --ink: rgba(0, 0, 0, 0.88);
+    --muted: rgba(0, 0, 0, 0.48);
+    --line: rgba(0, 0, 0, 0.10);
+    --hover: rgba(0, 0, 0, 0.06);
+    --circle: rgba(0, 0, 0, 0.10);
+    --blue: #007AFF;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: rgba(255, 255, 255, 0.94);
+      --muted: rgba(255, 255, 255, 0.48);
+      --line: rgba(255, 255, 255, 0.12);
+      --hover: rgba(255, 255, 255, 0.10);
+      --circle: rgba(255, 255, 255, 0.16);
+      --blue: #0A84FF;
+    }
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    background: transparent !important;
+    color: var(--ink);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px 10px;
+  }
+  .head-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: -0.1px;
+  }
+  .status-line {
+    padding: 0 16px 10px;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Native Apple Control Center toggle switch */
+  .switch {
+    position: relative;
+    width: 40px;
+    height: 23px;
+    display: inline-block;
+    cursor: pointer;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: var(--circle);
+    border-radius: 999px;
+    transition: background .18s;
+  }
+  .slider:before {
+    content: "";
+    position: absolute;
+    width: 19px;
+    height: 19px;
+    left: 2px;
+    top: 2px;
+    background: #FFFFFF;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    transition: transform .18s;
+  }
+  .switch input:checked + .slider { background: var(--blue); }
+  .switch input:checked + .slider:before { transform: translateX(17px); }
+
+  .divider {
+    height: 1px;
+    background: var(--line);
+    margin: 0 14px;
+    flex-shrink: 0;
+  }
+
+  .sec-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .mini-btn {
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+  .mini-btn:hover { background: var(--hover); color: var(--ink); }
+
+  .nets {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 8px 6px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background .12s;
+  }
+  .row:hover { background: var(--hover); }
+  .row-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .ico {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--circle);
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .row.active .ico {
+    background: var(--blue);
+    color: #FFFFFF;
+  }
+  .ssid {
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 185px;
+  }
+  .row-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  .foot {
+    padding: 6px 8px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .foot-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 400;
+    cursor: pointer;
+    text-align: left;
+  }
+  .foot-item:hover { background: var(--hover); }
+  .foot-sub { font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="head-title">Wi-Fi USB</div>
+    <label class="switch" title="Ligar / Desligar Wi-Fi USB">
+      <input id="vmChk" type="checkbox" onchange="toggleVm()">
+      <span class="slider"></span>
+    </label>
+  </div>
+  <div id="sub" class="status-line">Carregando...</div>
+
+  <div class="divider"></div>
+
+  <div class="sec-label">
+    <span>Redes Disponíveis</span>
+    <button class="mini-btn" onclick="loadAll(true)">Escanear</button>
+  </div>
+
+  <div id="nets" class="nets">
+    <div style="padding:12px 10px;font-size:12px;color:var(--muted);">Carregando...</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="foot">
+    <button class="foot-item" onclick="copyProxy()">
+      <span>Proxy SOCKS5</span>
+      <span id="proxyLbl" class="foot-sub">127.0.0.1:1080</span>
+    </button>
+    <button class="foot-item" onclick="nativeMsg('open')">
+      <span>Ajustes do Archer T3U…</span>
+      <span class="foot-sub">›</span>
+    </button>
+    <button class="foot-item" onclick="nativeMsg('quit')">
+      <span>Encerrar</span>
+      <span class="foot-sub">⌘Q</span>
+    </button>
+  </div>
+
+<script>
+function nativeMsg(action) {
+  try { window.webkit.messageHandlers.tray.postMessage({ action }); } catch(_) {}
+}
+function copyProxy() {
+  nativeMsg("copyProxy");
+  const el = document.getElementById("proxyLbl");
+  el.textContent = "Copiado!";
+  setTimeout(() => el.textContent = "127.0.0.1:1080", 1200);
+}
+async function toggleVm() {
+  const on = document.getElementById("vmChk").checked;
+  document.getElementById("sub").textContent = on ? "Iniciando VM..." : "Desligando VM...";
+  await fetch(on ? "/api/vm/start" : "/api/vm/stop", { method: "POST" });
+  loadAll(false);
+}
+async function onNetClick(n) {
+  if (n.in_use) {
+    document.getElementById("sub").textContent = "Desconectando...";
+    await fetch("/api/disconnect", { method: "POST" });
+    loadAll(false);
+    return;
+  }
+  if (n.security === "Aberta") {
+    document.getElementById("sub").textContent = "Conectando...";
+    await fetch("/api/connect", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ ssid: n.ssid, password: "" }) });
+    loadAll(false);
+  } else {
+    nativeMsg("open");
+  }
+}
+function loadAll(rescan=false) {
+  fetch("/api/state").then(r => r.json()).then(s => {
+    document.getElementById("vmChk").checked = !!s.vm_running;
+    if (s.connected_ssid) {
+      const d = s.signal_dbm != null ? `${s.signal_dbm} dBm` : "";
+      const p = s.ping_ms != null ? `${s.ping_ms.toFixed(0)} ms` : "";
+      document.getElementById("sub").innerHTML = `<span>${s.band || "Wi-Fi"} · ${s.ip || ""}</span><span>${[d, p].filter(Boolean).join(" · ")}</span>`;
+    } else if (s.vm_running) {
+      document.getElementById("sub").textContent = s.usb_in_vm ? "Desconectado" : "USB não anexado";
+    } else {
+      document.getElementById("sub").textContent = "Desligado";
+    }
+  }).catch(() => {});
+
+  fetch("/api/networks" + (rescan ? "?rescan=1" : "")).then(r => r.json()).then(list => {
+    const el = document.getElementById("nets");
+    if (!Array.isArray(list) || !list.length) {
+      el.innerHTML = '<div style="padding:12px 10px;font-size:12px;color:var(--muted);">Nenhuma rede encontrada.</div>';
+      return;
+    }
+    el.innerHTML = list.map(n => `
+      <div class="row ${n.in_use ? 'active' : ''}" onclick='onNetClick(${JSON.stringify(n)})'>
+        <div class="row-left">
+          <div class="ico">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <path d="M2.5 9.2a14.5 14.5 0 0 1 19 0" opacity="${n.signal >= 70 ? 1 : 0.3}"/>
+              <path d="M6 12.8a9.5 9.5 0 0 1 12 0" opacity="${n.signal >= 45 ? 1 : 0.3}"/>
+              <path d="M9.5 16.4a4.5 4.5 0 0 1 5 0" opacity="${n.signal >= 20 ? 1 : 0.3}"/>
+              <circle cx="12" cy="19.6" r="1.5" fill="currentColor" stroke="none"/>
+            </svg>
+          </div>
+          <div class="ssid">${n.ssid}</div>
+        </div>
+        <div class="row-right">
+          ${n.security !== "Aberta" ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 1 1 4 0v2h-4V7z"/></svg>' : ''}
+        </div>
+      </div>
+    `).join("");
+  }).catch(() => {});
+}
+loadAll(false);
+</script>
+</body>
+</html>

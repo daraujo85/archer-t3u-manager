@@ -1,0 +1,1914 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archer T3U Plus</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --sidebar: #F6F8FC;
+    --card: #FFFFFF;
+    --ink: #181D31;
+    --muted: #7C859B;
+    --line: #E8ECF4;
+    --navy: #1E243B;
+    --navy-2: #28304F;
+    --royal-1: #4158D0;
+    --royal-2: #2A3C9E;
+    --bar-blue: #5E87FF;
+    --bar-cyan: #57E3F0;
+    --ok: #22C55E;
+    --warn: #F59E0B;
+    --err: #EF4444;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0;
+    width: 100vw;
+    height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-overflow-scrolling: auto;
+  }
+  .app {
+    display: grid;
+    grid-template-columns: 215px 1fr;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Left macOS Sidebar */
+  .sidebar {
+    background: var(--sidebar);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    padding: 54px 14px 16px;
+  }
+  .sb-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 8px 18px;
+  }
+  .sb-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--royal-1), var(--royal-2));
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 6px 14px rgba(42, 60, 158, 0.25);
+  }
+  .sb-name { font-size: 13.5px; font-weight: 800; letter-spacing: 0.2px; line-height: 1.15; }
+  .sb-sub { font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.8px; text-transform: uppercase; }
+
+  .sb-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: #4A5368;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: background .14s, color .14s;
+  }
+  .nav-item:hover { background: rgba(65, 88, 208, 0.07); color: var(--ink); }
+  .nav-item.active {
+    background: linear-gradient(90deg, var(--royal-1) 0%, var(--royal-2) 100%);
+    color: #fff;
+    box-shadow: 0 6px 14px rgba(42, 60, 158, 0.24);
+  }
+  .nav-left { display: flex; align-items: center; gap: 10px; }
+  .nav-count {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: rgba(24, 29, 49, 0.08);
+    color: var(--muted);
+  }
+  .nav-item.active .nav-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
+  }
+
+  /* Proxy Widget at bottom of sidebar */
+  .proxy-card {
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px;
+    margin-top: 12px;
+  }
+  .proxy-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .proxy-title { font-size: 11px; font-weight: 700; color: var(--ink); }
+  .proxy-addr {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px;
+    color: var(--muted);
+    background: #F4F6FB;
+    padding: 5px 8px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+  .proxy-addr:hover { background: #E9EEF9; color: var(--royal-2); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .dot-on { background: var(--ok); box-shadow: 0 0 0 3px rgba(34,197,94,.20); }
+  .dot-off { background: var(--err); }
+
+  /* Right Main Workspace */
+  .main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: #FFFFFF;
+  }
+  .topbar {
+    height: 54px;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+  }
+  .page-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .status-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 99px;
+    background: #EEF2FF;
+    color: var(--royal-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tb-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .lang-switch {
+    display: inline-flex;
+    background: #EEF1F7;
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .lang-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 4px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .lang-btn.active {
+    background: #FFFFFF;
+    color: var(--navy);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.10);
+  }
+  .pill-btn {
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .12s, background .15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pill-btn:active { transform: scale(.97); }
+  .pill-start {
+    background: linear-gradient(90deg, var(--royal-1) 0%, var(--royal-2) 100%);
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(42, 60, 158, 0.22);
+  }
+  .pill-stop {
+    background: var(--navy);
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(30, 36, 59, 0.16);
+  }
+  .pill-stop:hover { background: var(--navy-2); }
+  .pill-sec {
+    background: #FFFFFF;
+    color: var(--navy);
+    border-color: #DCE2EF;
+  }
+  .pill-sec:hover { background: #F4F6FB; }
+
+  /* Pages Container */
+  .content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: hidden;
+    overflow-x: hidden;
+    overscroll-behavior: none;
+    padding: 18px 24px 16px;
+  }
+  .view { display: none; }
+  .view.active { display: block; }
+  #viewOverview.active {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  #viewNetworks.active, #viewHistory.active {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Overview Grid */
+  .ov-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .card {
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 16px 18px;
+    min-width: 0;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .card-head h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+
+  /* Hero hardware widget */
+  .hero-box {
+    position: relative;
+    height: 108px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .hero-pedestal {
+    position: absolute;
+    inset: 18px 6px 4px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #B5BAC6 0%, #838998 100%);
+  }
+  .hero-svg {
+    position: relative;
+    z-index: 2;
+    width: 196px;
+    height: 108px;
+    filter: drop-shadow(0 12px 14px rgba(18, 22, 38, 0.32));
+  }
+  .hero-chip {
+    position: absolute;
+    bottom: 10px;
+    right: 14px;
+    z-index: 3;
+    background: rgba(24, 29, 49, 0.86);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 99px;
+  }
+
+  .kpi-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .kpi-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .kpi-badge-dark {
+    min-width: 48px;
+    height: 46px;
+    padding: 0 8px;
+    border-radius: 12px;
+    background: var(--navy);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .kpi-badge-dark strong { font-size: 13.5px; font-weight: 800; line-height: 1.05; }
+  .kpi-badge-dark span { font-size: 8.5px; font-weight: 700; color: rgba(255,255,255,.65); text-transform: uppercase; margin-top: 2px; }
+  .kpi-meta { font-size: 11px; color: var(--muted); line-height: 1.45; min-width: 0; }
+  .kpi-meta div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi-meta b { color: var(--ink); font-weight: 700; }
+  .kpi-mini-group { display: flex; gap: 8px; flex-shrink: 0; }
+  .kpi-mini {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: #FAFBFD;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .kpi-mini strong { font-size: 14px; color: var(--ink); line-height: 1.1; }
+  .kpi-mini span { font-size: 9px; color: var(--muted); margin-top: 2px; }
+
+  /* Speedtest Card */
+  .bytes-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .bytes-cell {
+    background: #FAFBFD;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 12px 6px;
+    text-align: center;
+    min-width: 0;
+  }
+  .bytes-cell label {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .bytes-cell .val { font-size: 18px; font-weight: 800; color: var(--ink); display: block; line-height: 1.15; }
+  .bytes-cell .unit { font-size: 10px; font-weight: 700; color: var(--muted); display: block; margin-top: 2px; }
+  .mini-trend {
+    background: #FAFBFD;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 10px 12px 8px;
+    margin-bottom: 12px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .mini-trend-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .mini-trend-head b { color: var(--ink); font-family: ui-monospace, Menlo, monospace; }
+  .mini-trend svg {
+    width: 100%;
+    height: 54px;
+    display: block;
+    overflow: visible;
+  }
+  .speed-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .speed-foot span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .speed-foot b { color: var(--ink); }
+
+  /* Dark Navy CPU & RAM Card */
+  .hw-pills {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .hw-pill {
+    background: #FAFBFD;
+    border: 1px solid var(--line);
+    padding: 6px 4px;
+    border-radius: 10px;
+    text-align: center;
+    min-width: 0;
+  }
+  .hw-pill span {
+    display: block;
+    font-size: 8.5px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 2px;
+  }
+  .hw-pill b {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .navy-card {
+    background: linear-gradient(135deg, var(--navy-2) 0%, var(--navy) 100%);
+    border-radius: 18px;
+    padding: 16px 22px;
+    color: #fff;
+    display: grid;
+    grid-template-columns: 215px 1fr;
+    gap: 24px;
+    align-items: center;
+    box-shadow: 0 14px 28px rgba(30, 36, 59, 0.22);
+  }
+  .navy-info h2 { margin: 0 0 6px; font-size: 15px; font-weight: 800; }
+  .navy-info p { margin: 0 0 12px; font-size: 11.5px; color: rgba(255,255,255,.68); line-height: 1.5; }
+  .navy-stat-row {
+    display: flex;
+    gap: 14px;
+    font-size: 11px;
+    color: rgba(255,255,255,.8);
+  }
+  .navy-stat-row b { color: #fff; font-weight: 800; }
+  .chart-bars {
+    display: grid;
+    grid-template-columns: 26px 1fr 1fr 1fr;
+    align-items: end;
+    height: 115px;
+    gap: 18px;
+  }
+  .y-axis {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 90px;
+    font-size: 9.5px;
+    color: rgba(255,255,255,.45);
+  }
+  .bar-col { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .bar-track {
+    width: 34px;
+    height: 88px;
+    border-radius: 7px;
+    background: rgba(255,255,255,.08);
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+  }
+  .bar-fill {
+    width: 100%;
+    border-radius: 7px 7px 2px 2px;
+    transition: height .45s cubic-bezier(.22,1,.36,1);
+    min-height: 6px;
+  }
+  .fill-blue { background: linear-gradient(180deg, #749AFF 0%, var(--bar-blue) 100%); }
+  .fill-cyan { background: linear-gradient(180deg, #7EF1FA 0%, var(--bar-cyan) 100%); }
+  .bar-label { font-size: 10.5px; color: rgba(255,255,255,.82); font-weight: 600; }
+
+  /* Live & History Line Charts */
+  .live-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 14px;
+    flex: 1;
+    min-height: 142px;
+  }
+  .chart-card {
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 15px 18px 14px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .chart-head h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .chart-val {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink);
+    font-family: ui-monospace, Menlo, monospace;
+  }
+  .chart-sub {
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .svg-chart {
+    width: 100%;
+    flex: 1;
+    min-height: 76px;
+    height: 100%;
+    display: block;
+    overflow: visible;
+  }
+  .hist-chart-card {
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px 18px 14px;
+    margin-bottom: 14px;
+  }
+  .legend {
+    display: flex;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .leg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #E5E9F3;
+    background: #FFFFFF;
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity .2s, background .2s, border-color .2s, transform .12s;
+  }
+  .leg-btn:hover { background: #F6F8FC; }
+  .leg-btn:active { transform: scale(.96); }
+  .leg-btn.off {
+    opacity: 0.38;
+    background: #FAFBFD;
+    text-decoration: line-through;
+  }
+  .leg-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  @keyframes drawLine {
+    from { stroke-dashoffset: 1200; opacity: 0.25; }
+    to { stroke-dashoffset: 0; opacity: 1; }
+  }
+  .hist-line {
+    stroke-dasharray: 1200;
+    stroke-dashoffset: 0;
+    animation: drawLine 0.55s cubic-bezier(.22, 1, .36, 1) forwards;
+  }
+  .hist-area {
+    transition: opacity .35s ease;
+  }
+
+  /* Networks & History Views */
+  .view-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .band-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid #DCE2EF;
+    background: #FFFFFF;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background .14s, border-color .14s;
+  }
+  .band-check:hover { background: #F4F6FB; }
+  .band-check input {
+    accent-color: var(--royal-1);
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    cursor: pointer;
+  }
+  .band-check.on {
+    border-color: #C7D4FF;
+    background: #F4F7FF;
+  }
+  .count-pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 99px;
+    background: #E4E9F5;
+    color: var(--navy);
+  }
+  .band-check.on .count-pill { background: var(--royal-1); color: #fff; }
+
+  .list-box {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .net-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 18px;
+    cursor: pointer;
+    border-bottom: 1px solid #F3F5FA;
+    transition: background .14s;
+  }
+  .net-item:last-child { border-bottom: none; }
+  .net-item:hover { background: #F7F9FE; }
+  .net-item.active {
+    background: linear-gradient(90deg, var(--royal-1) 0%, var(--royal-2) 100%);
+    color: #fff;
+    border-bottom-color: transparent;
+  }
+  .net-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .wifi-ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: #EEF2FF;
+    color: var(--royal-1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .net-item.active .wifi-ico { background: rgba(255,255,255,.18); color: #fff; }
+  .net-ssid { font-size: 14px; font-weight: 700; }
+  .net-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .net-item.active .net-sub { color: rgba(255,255,255,.8); }
+  .net-right { text-align: right; }
+  .net-sig { font-size: 13px; font-weight: 800; }
+  .net-rate { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .net-item.active .net-rate { color: rgba(255,255,255,.8); }
+
+  /* History Table */
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid #F3F5FA; }
+  th { font-size: 10.5px; text-transform: uppercase; color: var(--muted); background: #FAFBFD; font-weight: 700; }
+  tr:last-child td { border-bottom: none; }
+
+  /* Toast & Modal */
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    right: 22px;
+    background: var(--navy);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: 0 12px 28px rgba(0,0,0,.26);
+    display: none;
+    z-index: 50;
+  }
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 20, 42, .48);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+  }
+  .modal {
+    background: #fff;
+    border-radius: 20px;
+    padding: 22px;
+    width: 360px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.28);
+  }
+  .modal h3 { margin: 0 0 4px; font-size: 16px; }
+  .modal p { margin: 0 0 14px; font-size: 12px; color: var(--muted); }
+  .pass-wrap {
+    position: relative;
+    margin-bottom: 14px;
+  }
+  .pass-wrap input {
+    width: 100%;
+    padding: 10px 40px 10px 12px;
+    border-radius: 10px;
+    border: 1.5px solid #DCE2EF;
+    font-size: 14px;
+    outline: none;
+    margin-bottom: 0;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .pass-wrap input:focus { border-color: var(--royal-1); }
+  .eye-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+  }
+  .eye-btn:hover { color: var(--ink); background: #F1F4FA; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .qr-box {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 14px;
+    margin-bottom: 14px;
+    border-radius: 14px;
+    background: #FAFBFD;
+    border: 1px solid var(--line);
+  }
+  .qr-svg {
+    background: #fff;
+    padding: 10px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    line-height: 0;
+  }
+  .qr-svg svg { width: 170px; height: 170px; display: block; }
+  .qr-pass-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 12px;
+    color: var(--ink);
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .btn-cancel { background: #F1F4FA; color: var(--ink); border: none; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer; }
+  .btn-primary { background: linear-gradient(90deg, var(--royal-1), var(--royal-2)); color: #fff; border: none; border-radius: 10px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
+  .btn-danger { background: #FEECEC; color: #DC2626; border: none; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="toast" class="toast"></div>
+
+<div class="app">
+  <!-- MACOS SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sb-brand">
+      <div class="sb-logo">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+          <path d="M2.5 9.2a14.5 14.5 0 0 1 19 0"/>
+          <path d="M6 12.8a9.5 9.5 0 0 1 12 0"/>
+          <path d="M9.5 16.4a4.5 4.5 0 0 1 5 0"/>
+          <circle cx="12" cy="19.6" r="1.5" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div>
+        <div class="sb-name">Archer T3U</div>
+        <div class="sb-sub">Plus AC1300</div>
+      </div>
+    </div>
+
+    <nav class="sb-nav">
+      <button id="navOverview" class="nav-item active" onclick="setPage('overview')">
+        <span class="nav-left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span data-i18n="navOverview">Visão Geral</span>
+        </span>
+      </button>
+      <button id="navNetworks" class="nav-item" onclick="setPage('networks')">
+        <span class="nav-left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M2.5 9.2a14.5 14.5 0 0 1 19 0"/>
+            <path d="M6 12.8a9.5 9.5 0 0 1 12 0"/>
+            <path d="M9.5 16.4a4.5 4.5 0 0 1 5 0"/>
+            <circle cx="12" cy="19.6" r="1.5" fill="currentColor" stroke="none"/>
+          </svg>
+          <span data-i18n="navNetworks">Redes Wi-Fi</span>
+        </span>
+        <span id="sbNetCount" class="nav-count">0</span>
+      </button>
+      <button id="navHistory" class="nav-item" onclick="setPage('history')">
+        <span class="nav-left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+          <span data-i18n="navHistory">Histórico</span>
+        </span>
+        <span id="sbHistCount" class="nav-count">0</span>
+      </button>
+    </nav>
+
+    <div class="proxy-card">
+      <div class="proxy-head">
+        <span class="proxy-title">SOCKS5 · microsocks</span>
+        <span id="socksDot" class="dot dot-off"></span>
+      </div>
+      <div class="proxy-addr" onclick="copyProxy()" title="Copiar endereço do proxy">
+        <span>127.0.0.1:1080</span>
+        <span data-i18n="copyBtn" style="font-family:inherit;font-size:10px;font-weight:700;">Copiar</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="main">
+    <header class="topbar">
+      <div class="page-title">
+        <span id="pageTitle">Visão Geral</span>
+        <span id="topStatusPill" class="status-pill">
+          <span id="topDot" class="dot dot-off"></span>
+          <span id="topStatusTxt">...</span>
+        </span>
+      </div>
+      <div class="tb-right">
+        <div class="lang-switch" title="Idioma / Language">
+          <button id="langPt" class="lang-btn active" onclick="setLang('pt')">PT</button>
+          <button id="langEn" class="lang-btn" onclick="setLang('en')">EN</button>
+        </div>
+        <button id="usbBtn" class="pill-btn pill-sec" onclick="attachUsb()">Anexar USB</button>
+        <button id="vmToggleBtn" class="pill-btn pill-stop" onclick="toggleVm()">
+          <span id="vmDot" class="dot dot-off"></span>
+          <span id="vmBtnTxt">...</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- VIEW 1: OVERVIEW -->
+      <section id="viewOverview" class="view active">
+        <div class="ov-top">
+          <!-- Hardware & Link Card -->
+          <div class="card">
+            <div class="card-head">
+              <h2 data-i18n="adapterCard">Adaptador USB</h2>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button id="ovQrBtn" class="pill-btn pill-sec" style="display:none;padding:4px 10px;font-size:11px;" onclick="openConnectedQr()">QR Wi-Fi</button>
+                <span id="ifaceTag" style="font-size:11px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;">2357:0138</span>
+              </div>
+            </div>
+            <div class="hero-box">
+              <div class="hero-pedestal"></div>
+              <svg class="hero-svg" viewBox="0 0 240 145" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="111" y="6" width="18" height="86" rx="7" fill="url(#antGrad)"/>
+                <rect x="115" y="14" width="3" height="68" rx="1.5" fill="rgba(255,255,255,0.16)"/>
+                <circle cx="120" cy="94" r="10" fill="#181C29"/>
+                <circle cx="120" cy="94" r="5" fill="#343B52"/>
+                <rect x="74" y="96" width="92" height="32" rx="9" fill="url(#bodyGrad)"/>
+                <rect x="82" y="102" width="76" height="4" rx="2" fill="rgba(255,255,255,0.10)"/>
+                <circle id="heroLed" cx="92" cy="112" r="3.5" fill="#22C55E"/>
+                <rect x="166" y="103" width="24" height="18" rx="2" fill="url(#metalGrad)"/>
+                <rect x="176" y="107" width="6" height="4" rx="1" fill="#4B5563"/>
+                <rect x="176" y="113" width="6" height="4" rx="1" fill="#4B5563"/>
+                <path d="M96 36 C86 44 86 58 96 66" stroke="rgba(94,135,255,0.75)" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M86 28 C72 40 72 62 86 74" stroke="rgba(87,227,240,0.55)" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M144 36 C154 44 154 58 144 66" stroke="rgba(94,135,255,0.75)" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M154 28 C168 40 168 62 154 74" stroke="rgba(87,227,240,0.55)" stroke-width="2.5" stroke-linecap="round"/>
+                <defs>
+                  <linearGradient id="antGrad" x1="111" y1="6" x2="129" y2="92" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#363D52"/><stop offset="1" stop-color="#151926"/>
+                  </linearGradient>
+                  <linearGradient id="bodyGrad" x1="74" y1="96" x2="166" y2="128" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#2D3448"/><stop offset="1" stop-color="#131722"/>
+                  </linearGradient>
+                  <linearGradient id="metalGrad" x1="166" y1="103" x2="190" y2="121" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#E5E7EB"/><stop offset="1" stop-color="#9CA3AF"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div id="heroChip" class="hero-chip">...</div>
+            </div>
+            <div class="kpi-row">
+              <div class="kpi-left">
+                <div id="sigBadge" class="kpi-badge-dark"><strong>--</strong><span>sinal</span></div>
+                <div class="kpi-meta">
+                  <div><span data-i18n="netLabel">Rede</span>: <b id="kpiSsid">—</b></div>
+                  <div>IP: <b id="kpiIp">—</b> · <span id="kpiDbm">—</span></div>
+                </div>
+              </div>
+              <div class="kpi-mini-group">
+                <div class="kpi-mini"><strong id="cnt5g">0</strong><span>5 GHz</span></div>
+                <div class="kpi-mini"><strong id="cnt2g">0</strong><span>2.4 GHz</span></div>
+              </div>
+            </div>
+            <div class="hw-pills">
+              <div class="hw-pill"><span>TX</span><b id="hwTxPow">—</b></div>
+              <div class="hw-pill"><span>Canal</span><b id="hwChan">—</b></div>
+              <div class="hw-pill"><span>MIMO</span><b id="hwMimo">—</b></div>
+              <div class="hw-pill"><span>Retries</span><b id="hwRetries">0/0</b></div>
+              <div class="hw-pill"><span>SNR</span><b id="hwSnr">—</b></div>
+            </div>
+          </div>
+
+          <!-- Speedtest Card -->
+          <div class="card" style="display:flex;flex-direction:column;">
+            <div class="card-head">
+              <h2 data-i18n="speedTitle">Velocidade</h2>
+              <button id="speedBtn" class="pill-btn pill-stop" style="padding:5px 12px;" onclick="runSpeedtest()">Testar ›</button>
+            </div>
+            <div class="bytes-grid" style="margin-bottom:10px;">
+              <div class="bytes-cell">
+                <label>Download</label>
+                <div><span id="valDl" class="val">--</span><span class="unit">Mbps</span></div>
+              </div>
+              <div class="bytes-cell">
+                <label>Upload</label>
+                <div><span id="valUl" class="val">--</span><span class="unit">Mbps</span></div>
+              </div>
+              <div class="bytes-cell">
+                <label>Ping</label>
+                <div><span id="valPing" class="val">--</span><span class="unit">ms</span></div>
+              </div>
+            </div>
+            <div class="mini-trend">
+              <div class="mini-trend-head">
+                <span data-i18n="trendLabel">Tendência (últimos testes)</span>
+                <span id="trendStats">Pico: <b>—</b> · Agora: <b id="liveRate">0 KB/s</b></span>
+              </div>
+              <svg id="svgMiniTrend" viewBox="0 0 280 54" preserveAspectRatio="none"></svg>
+            </div>
+            <div class="speed-foot">
+              <span><span data-i18n="extIpLabel">IP Externo</span>: <b id="valIp">—</b></span>
+              <span>Link: <b id="valTx">—</b></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dark Navy CPU & RAM Card (VM only) -->
+        <div class="navy-card">
+          <div class="navy-info">
+            <h2 data-i18n="cpuTitle">Uso de CPU e memória</h2>
+            <p data-i18n="cpuSub">Métricas em tempo real da VM Debian ARM64 que gerencia o chip Realtek RTL8812BU.</p>
+            <div class="navy-stat-row">
+              <span>RAM <b id="ramVal">—</b></span>
+            </div>
+          </div>
+          <div class="chart-bars">
+            <div class="y-axis"><span>100</span><span>50</span><span>0</span></div>
+            <div class="bar-col">
+              <div class="bar-track"><div id="barC1" class="bar-fill fill-blue" style="height:10%"></div></div>
+              <div class="bar-label"><span data-i18n="core1">Núcleo 1</span> <span id="lblC1"></span></div>
+            </div>
+            <div class="bar-col">
+              <div class="bar-track"><div id="barC2" class="bar-fill fill-blue" style="height:10%"></div></div>
+              <div class="bar-label"><span data-i18n="core2">Núcleo 2</span> <span id="lblC2"></span></div>
+            </div>
+            <div class="bar-col">
+              <div class="bar-track"><div id="barRam" class="bar-fill fill-cyan" style="height:20%"></div></div>
+              <div class="bar-label">RAM <span id="lblRam"></span></div>
+            </div>
+          </div>
+        </div>
+        <!-- Live Signal & Ping Charts -->
+        <div class="live-grid">
+          <div class="chart-card">
+            <div class="chart-head">
+              <h3><span class="leg-dot" style="background:var(--royal-1)"></span><span data-i18n="liveSigTitle">Sinal em tempo real</span></h3>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span id="liveSigNow" class="chart-val">-- dBm</span>
+                <button id="liveToggleBtn" class="pill-btn pill-sec" style="padding:3px 9px;font-size:10px;" onclick="toggleLive()" data-i18n="pauseBtn">Pausar</button>
+              </div>
+            </div>
+            <svg id="svgLiveSig" class="svg-chart" viewBox="0 0 320 92" preserveAspectRatio="none"></svg>
+            <div class="chart-sub"><span id="liveSigMin">Min: —</span><span id="liveSigMax">Max: —</span></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <h3><span class="leg-dot" style="background:#06B6D4"></span><span data-i18n="livePingTitle">Ping em tempo real</span></h3>
+              <span id="livePingNow" class="chart-val">-- ms</span>
+            </div>
+            <svg id="svgLivePing" class="svg-chart" viewBox="0 0 320 92" preserveAspectRatio="none"></svg>
+            <div class="chart-sub"><span id="livePingMin">Min: —</span><span id="livePingMax">Max: —</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: NETWORKS -->
+      <section id="viewNetworks" class="view">
+        <div class="view-bar">
+          <div class="filter-group">
+            <label id="lblF5g" class="band-check on">
+              <input id="chk5g" type="checkbox" checked onchange="toggleBandFilter()">
+              <span>5 GHz</span>
+              <span id="pill5g" class="count-pill">0</span>
+            </label>
+            <label id="lblF2g" class="band-check on">
+              <input id="chk2g" type="checkbox" checked onchange="toggleBandFilter()">
+              <span>2.4 GHz</span>
+              <span id="pill2g" class="count-pill">0</span>
+            </label>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button id="discTopBtn" class="pill-btn pill-sec" style="display:none" onclick="disconnectWifi()" data-i18n="disconnect">Desconectar</button>
+            <button class="pill-btn pill-start" onclick="refreshAll(true)" data-i18n="scanBtn">Escanear</button>
+          </div>
+        </div>
+        <div id="netList" class="list-box">
+          <div style="padding:24px;color:var(--muted);font-size:13px;" data-i18n="loadingNets">Carregando redes...</div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: HISTORY -->
+      <section id="viewHistory" class="view">
+        <div class="view-bar">
+          <div style="font-size:12.5px;color:var(--muted);" data-i18n="histDesc">Compare velocidade e sinal em diferentes posições e distâncias.</div>
+          <div style="display:flex;gap:8px;">
+            <button class="pill-btn pill-sec" onclick="clearHistory()" data-i18n="clearHist">Limpar</button>
+            <button class="pill-btn pill-start" onclick="runSpeedtest()" data-i18n="newTestBtn">Novo teste ›</button>
+          </div>
+        </div>
+        <div id="histChartCard" class="hist-chart-card" style="display:none;">
+          <div class="chart-head" style="margin-bottom:10px;">
+            <h3 data-i18n="histChartTitle">Evolução dos testes</h3>
+            <div class="legend">
+              <button id="legDl" class="leg-btn" onclick="toggleHistSeries('dl')"><i class="leg-dot" style="background:#4158D0"></i>Download</button>
+              <button id="legUl" class="leg-btn" onclick="toggleHistSeries('ul')"><i class="leg-dot" style="background:#06B6D4"></i>Upload</button>
+              <button id="legPing" class="leg-btn" onclick="toggleHistSeries('ping')"><i class="leg-dot" style="background:#F59E0B"></i>Ping</button>
+            </div>
+          </div>
+          <svg id="svgHistChart" style="width:100%;height:148px;display:block;overflow:visible;" viewBox="0 0 600 148" preserveAspectRatio="none"></svg>
+        </div>
+        <div id="histBox" class="list-box"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Connect Modal -->
+<div id="modalBg" class="modal-bg" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h3 id="mTitle">Conectar</h3>
+    <p id="mSub"></p>
+    <div id="mPassWrap" class="pass-wrap">
+      <input id="mPass" type="password" placeholder="Senha do Wi-Fi" onkeydown="if(event.key==='Enter')submitConnect()">
+      <button type="button" id="eyeBtn" class="eye-btn" onclick="togglePass()" title="Mostrar / ocultar senha">
+        <svg id="eyeIco" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </div>
+    <div id="mQrBox" class="qr-box">
+      <div id="mQrSvg" class="qr-svg"></div>
+      <div id="mQrPass" class="qr-pass-row" onclick="copyQrPass()" title="Copiar senha"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()" data-i18n="cancel">Cancelar</button>
+      <button id="mDiscBtn" class="btn-danger" style="display:none" onclick="disconnectWifi();closeModal()" data-i18n="disconnect">Desconectar</button>
+      <button id="mConnBtn" class="btn-primary" onclick="submitConnect()" data-i18n="connect">Conectar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentState = null;
+let allNetworks = [];
+let activePage = "overview";
+let activeBand = "5 GHz";
+let modalNet = null;
+let lang = localStorage.getItem("t3u_lang") || "pt";
+let speedHistory = [];
+try { speedHistory = JSON.parse(localStorage.getItem("t3u_speed_hist") || "[]"); } catch(_) { speedHistory = []; }
+let livePaused = false;
+let liveSigSeries = [];
+let livePingSeries = [];
+
+function toggleLive() {
+  livePaused = !livePaused;
+  document.getElementById("liveToggleBtn").textContent = t(livePaused ? "resumeBtn" : "pauseBtn");
+}
+
+let histVisible = { dl: true, ul: true, ping: true };
+
+function toggleHistSeries(key) {
+  histVisible[key] = !histVisible[key];
+  // Prevent hiding all 3 at once — if all off, turn the clicked one back on
+  if (!histVisible.dl && !histVisible.ul && !histVisible.ping) {
+    histVisible[key] = true;
+  }
+  document.getElementById("legDl").classList.toggle("off", !histVisible.dl);
+  document.getElementById("legUl").classList.toggle("off", !histVisible.ul);
+  document.getElementById("legPing").classList.toggle("off", !histVisible.ping);
+  renderHistoryChart();
+}
+
+function smoothPath(pts) {
+  if (!pts.length) return "";
+  if (pts.length === 1) return `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
+    const cp1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
+    const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+function drawLineChart(svgId, values, color, minFixed, maxFixed, gradId) {
+  const svg = document.getElementById(svgId);
+  if (!svg) return;
+  const W = 320, H = 92, padY = 10;
+  if (!values.length) {
+    svg.innerHTML = `<line x1="0" y1="${H/2}" x2="${W}" y2="${H/2}" stroke="#EFF2F8" stroke-dasharray="3 4"/>`;
+    return;
+  }
+  let mn = minFixed != null ? minFixed : Math.min(...values);
+  let mx = maxFixed != null ? maxFixed : Math.max(...values);
+  if (mx - mn < 4) { mn -= 2; mx += 2; }
+  const stepX = values.length > 1 ? W / (values.length - 1) : W;
+  const pts = values.map((v, i) => {
+    const x = values.length > 1 ? i * stepX : W / 2;
+    const norm = (v - mn) / (mx - mn);
+    const y = H - padY - norm * (H - padY * 2);
+    return [x, y];
+  });
+  const lineD = smoothPath(pts);
+  const areaD = `${lineD} L${pts[pts.length-1][0].toFixed(1)},${H} L${pts[0][0].toFixed(1)},${H} Z`;
+  const last = pts[pts.length - 1];
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${color}" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="${color}" stop-opacity="0.0"/>
+      </linearGradient>
+    </defs>
+    <line x1="0" y1="${H/2}" x2="${W}" y2="${H/2}" stroke="#F3F5FA" stroke-width="1"/>
+    <path d="${areaD}" fill="url(#${gradId})"/>
+    <path d="${lineD}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.6" fill="${color}"/>
+  `;
+}
+
+function renderLiveCharts() {
+  drawLineChart("svgLiveSig", liveSigSeries, "#4158D0", -90, -15, "gSig");
+  drawLineChart("svgLivePing", livePingSeries, "#06B6D4", 0, null, "gPing");
+  if (liveSigSeries.length) {
+    const cur = liveSigSeries[liveSigSeries.length - 1];
+    document.getElementById("liveSigNow").textContent = `${cur} dBm`;
+    document.getElementById("liveSigMin").textContent = `Min: ${Math.min(...liveSigSeries)} dBm`;
+    document.getElementById("liveSigMax").textContent = `Max: ${Math.max(...liveSigSeries)} dBm`;
+  }
+  if (livePingSeries.length) {
+    const cur = livePingSeries[livePingSeries.length - 1];
+    document.getElementById("livePingNow").textContent = `${cur.toFixed(1)} ms`;
+    document.getElementById("livePingMin").textContent = `Min: ${Math.min(...livePingSeries).toFixed(1)} ms`;
+    document.getElementById("livePingMax").textContent = `Max: ${Math.max(...livePingSeries).toFixed(1)} ms`;
+  }
+}
+
+function renderHistoryChart() {
+  const card = document.getElementById("histChartCard");
+  const svg = document.getElementById("svgHistChart");
+  if (!speedHistory.length) { card.style.display = "none"; return; }
+  card.style.display = "block";
+  const chron = [...speedHistory].reverse().slice(-20);
+  const W = 600, H = 148, padX = 28, padTop = 14, padBot = 24;
+  const plotH = H - padTop - padBot;
+
+  const seriesMeta = [
+    { key: "dl", color: "#4158D0", unit: "Mbps", vals: chron.map(h => parseFloat(h.dl) || 0) },
+    { key: "ul", color: "#06B6D4", unit: "Mbps", vals: chron.map(h => parseFloat(h.ul) || 0) },
+    { key: "ping", color: "#F59E0B", unit: "ms", vals: chron.map(h => parseFloat(h.ping) || 0) },
+  ].filter(s => histVisible[s.key]);
+
+  const activeVals = seriesMeta.flatMap(s => s.vals);
+  const maxVal = Math.max(10, ...activeVals) * 1.1;
+  const stepX = chron.length > 1 ? (W - padX * 2) / (chron.length - 1) : 0;
+  const singleMode = seriesMeta.length === 1;
+  const unitHint = singleMode ? seriesMeta[0].unit : "";
+
+  let defs = "";
+  let paths = "";
+  seriesMeta.forEach((s, idx) => {
+    const pts = s.vals.map((v, i) => {
+      const x = chron.length > 1 ? padX + i * stepX : W / 2;
+      const y = padTop + plotH - (v / maxVal) * plotH;
+      return [x, y, v];
+    });
+    const d = smoothPath(pts);
+    if (singleMode && pts.length > 1) {
+      const areaD = `${d} L${pts[pts.length-1][0].toFixed(1)},${padTop + plotH} L${pts[0][0].toFixed(1)},${padTop + plotH} Z`;
+      defs += `<linearGradient id="hg${idx}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${s.color}" stop-opacity="0.16"/><stop offset="100%" stop-color="${s.color}" stop-opacity="0.0"/></linearGradient>`;
+      paths += `<path class="hist-area" d="${areaD}" fill="url(#hg${idx})"/>`;
+    }
+    if (pts.length === 1) {
+      paths += `<circle cx="${pts[0][0].toFixed(1)}" cy="${pts[0][1].toFixed(1)}" r="3" fill="${s.color}"/>`;
+    } else {
+      paths += `<path class="hist-line" d="${d}" fill="none" stroke="${s.color}" stroke-width="1.6" stroke-linecap="round"/>`;
+    }
+  });
+
+  // Minimalist X-axis labels (up to 5 evenly spaced date/time ticks)
+  let xLabels = "";
+  const n = chron.length;
+  const idxs = [];
+  if (n === 1) {
+    idxs.push(0);
+  } else {
+    const maxTicks = Math.min(5, n);
+    for (let k = 0; k < maxTicks; k++) {
+      const idx = Math.round(k * (n - 1) / (maxTicks - 1));
+      if (!idxs.includes(idx)) idxs.push(idx);
+    }
+  }
+  idxs.forEach(i => {
+    const h = chron[i];
+    const x = n > 1 ? padX + i * stepX : W / 2;
+    const shortTime = (h.time || "").slice(0, 5);
+    const label = h.date ? `${h.date} ${shortTime}` : shortTime;
+    const anchor = i === 0 && n > 1 ? "start" : (i === n - 1 && n > 1 ? "end" : "middle");
+    xLabels += `<text x="${x.toFixed(1)}" y="${H - 5}" text-anchor="${anchor}" font-size="9" fill="#9AA3B5">${label}</text>`;
+  });
+
+  const midY = padTop + plotH / 2;
+  const botY = padTop + plotH;
+  svg.innerHTML = `
+    <defs>${defs}</defs>
+    <line x1="${padX}" y1="${padTop}" x2="${W-padX}" y2="${padTop}" stroke="#F3F5FA"/>
+    <line x1="${padX}" y1="${midY}" x2="${W-padX}" y2="${midY}" stroke="#F3F5FA"/>
+    <line x1="${padX}" y1="${botY}" x2="${W-padX}" y2="${botY}" stroke="#E8ECF4"/>
+    <text x="0" y="${padTop+3}" font-size="9" fill="#A0A8BA">${Math.round(maxVal)}${unitHint ? " " + unitHint : ""}</text>
+    <text x="0" y="${midY+3}" font-size="9" fill="#A0A8BA">${Math.round(maxVal/2)}</text>
+    <text x="0" y="${botY+3}" font-size="9" fill="#A0A8BA">0</text>
+    ${xLabels}
+    ${paths}
+  `;
+}
+
+const I18N = {
+  pt: {
+    navOverview: "Visão Geral",
+    navNetworks: "Redes Wi-Fi",
+    navHistory: "Histórico",
+    copyBtn: "Copiar",
+    copiedProxy: "Proxy 127.0.0.1:1080 copiado!",
+    adapterCard: "Adaptador USB",
+    netLabel: "Rede",
+    speedTitle: "Velocidade",
+    trendLabel: "Tendência (últimos testes)",
+    extIpLabel: "IP Externo",
+    cpuTitle: "Uso de CPU e memória",
+    cpuSub: "Métricas em tempo real da VM Debian ARM64 que gerencia o chip Realtek RTL8812BU.",
+    core1: "Núcleo 1",
+    core2: "Núcleo 2",
+    tabAll: "Todas",
+    scanBtn: "Escanear",
+    disconnect: "Desconectar",
+    connect: "Conectar",
+    cancel: "Cancelar",
+    loadingNets: "Carregando redes...",
+    histDesc: "Compare velocidade e sinal em diferentes posições e distâncias.",
+    histChartTitle: "Evolução dos testes",
+    liveSigTitle: "Sinal em tempo real",
+    livePingTitle: "Ping em tempo real",
+    pauseBtn: "Pausar",
+    resumeBtn: "Retomar",
+    clearHist: "Limpar",
+    newTestBtn: "Novo teste ›",
+    stopVm: "Parar VM",
+    startVm: "Iniciar VM",
+    attachUsb: "Anexar USB",
+    vmStopped: "VM Parada",
+    usbNotAttached: "USB não anexado",
+    readyDisc: "Pronto · Desconectado",
+    disconnected: "Desconectado",
+    connected: "Conectado",
+    signal: "sinal",
+    usbOnMac: "USB no Mac",
+    noUsb: "Sem USB",
+    testBtn: "Testar ›",
+    testingBtn: "Testando...",
+    vmStoppedMsg: "VM parada. Clique em <b>Iniciar VM</b> para escanear redes.",
+    noNetsMsg: "Nenhuma rede nessa banda. Clique em <b>Escanear</b>.",
+    noHistMsg: "Nenhum teste registrado ainda. Clique em <b>Testar ›</b> para salvar o primeiro resultado.",
+    passPlaceholder: "Senha do Wi-Fi",
+    chanLabel: "Canal",
+    sigLabel: "Sinal",
+    openSec: "Aberta",
+    thTime: "Hora",
+    thNet: "Rede",
+    thSig: "Sinal",
+    thDl: "Download",
+    thUl: "Upload",
+    thPing: "Ping",
+    toastScan: "Escaneando redes Wi-Fi...",
+    toastSpeed: "Rodando teste de velocidade pelo Archer T3U Plus...",
+    toastStopVm: "Parando VM...",
+    toastStartVm: "Iniciando VM e anexando USB...",
+    toastAttach: "Anexando Archer T3U Plus (2357:0138)...",
+    toastDisc: "Desconectando Wi-Fi...",
+    toastConn: "Conectando em ",
+  },
+  en: {
+    navOverview: "Overview",
+    navNetworks: "Wi-Fi Networks",
+    navHistory: "History",
+    copyBtn: "Copy",
+    copiedProxy: "Proxy 127.0.0.1:1080 copied!",
+    adapterCard: "USB Adapter",
+    netLabel: "Network",
+    speedTitle: "Bytes Insight",
+    trendLabel: "Recent Speed Trend",
+    extIpLabel: "External IP",
+    cpuTitle: "CPU & Memory Usage",
+    cpuSub: "Live telemetry from the Debian ARM64 VM managing the Realtek RTL8812BU adapter.",
+    core1: "Core 1",
+    core2: "Core 2",
+    tabAll: "All",
+    scanBtn: "Scan",
+    disconnect: "Disconnect",
+    connect: "Connect",
+    cancel: "Cancel",
+    loadingNets: "Loading networks...",
+    histDesc: "Compare speed and signal across different positions and distances.",
+    histChartTitle: "Speed Test Trend",
+    liveSigTitle: "Live Signal",
+    livePingTitle: "Live Ping",
+    pauseBtn: "Pause",
+    resumeBtn: "Resume",
+    clearHist: "Clear",
+    newTestBtn: "New Test ›",
+    stopVm: "Stop VM",
+    startVm: "Start VM",
+    attachUsb: "Attach USB",
+    vmStopped: "VM Stopped",
+    usbNotAttached: "USB not attached",
+    readyDisc: "Ready · Disconnected",
+    disconnected: "Disconnected",
+    connected: "Connected",
+    signal: "signal",
+    usbOnMac: "USB on Mac",
+    noUsb: "No USB",
+    testBtn: "Test ›",
+    testingBtn: "Testing...",
+    vmStoppedMsg: "VM stopped. Click <b>Start VM</b> to scan networks.",
+    noNetsMsg: "No networks on this band. Click <b>Scan</b>.",
+    noHistMsg: "No speed tests recorded yet. Click <b>Test ›</b> to record your first benchmark.",
+    passPlaceholder: "Wi-Fi Password",
+    chanLabel: "Channel",
+    sigLabel: "Signal",
+    openSec: "Open",
+    thTime: "Time",
+    thNet: "Network",
+    thSig: "Signal",
+    thDl: "Download",
+    thUl: "Upload",
+    thPing: "Ping",
+    toastScan: "Scanning Wi-Fi networks...",
+    toastSpeed: "Running speed test via Archer T3U Plus...",
+    toastStopVm: "Stopping VM...",
+    toastStartVm: "Starting VM and attaching USB...",
+    toastAttach: "Attaching Archer T3U Plus (2357:0138)...",
+    toastDisc: "Disconnecting Wi-Fi...",
+    toastConn: "Connecting to ",
+  }
+};
+
+function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.pt[k] || k; }
+
+function toast(msg, ms=3200) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(window._t);
+  window._t = setTimeout(() => el.style.display = "none", ms);
+}
+
+function copyProxy() {
+  if (navigator.clipboard) navigator.clipboard.writeText("127.0.0.1:1080").catch(() => {});
+  toast(t("copiedProxy"));
+}
+
+function setPage(p) {
+  activePage = p;
+  document.getElementById("navOverview").classList.toggle("active", p === "overview");
+  document.getElementById("navNetworks").classList.toggle("active", p === "networks");
+  document.getElementById("navHistory").classList.toggle("active", p === "history");
+  document.getElementById("viewOverview").classList.toggle("active", p === "overview");
+  document.getElementById("viewNetworks").classList.toggle("active", p === "networks");
+  document.getElementById("viewHistory").classList.toggle("active", p === "history");
+  const titleKey = p === "overview" ? "navOverview" : (p === "networks" ? "navNetworks" : "navHistory");
+  document.getElementById("pageTitle").textContent = t(titleKey);
+  if (p === "networks") renderNetworks();
+  if (p === "history") renderHistory();
+}
+
+let show5g = true;
+let show2g = true;
+
+function toggleBandFilter() {
+  show5g = document.getElementById("chk5g").checked;
+  show2g = document.getElementById("chk2g").checked;
+  document.getElementById("lblF5g").classList.toggle("on", show5g);
+  document.getElementById("lblF2g").classList.toggle("on", show2g);
+  renderNetworks();
+}
+
+function setLang(l) {
+  lang = l;
+  localStorage.setItem("t3u_lang", l);
+  applyLang();
+}
+
+function applyLang() {
+  document.getElementById("langPt").classList.toggle("active", lang === "pt");
+  document.getElementById("langEn").classList.toggle("active", lang === "en");
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    el.textContent = t(el.getAttribute("data-i18n"));
+  });
+  document.getElementById("usbBtn").textContent = t("attachUsb");
+  document.getElementById("mPass").placeholder = t("passPlaceholder");
+  const sb = document.getElementById("speedBtn");
+  if (!sb.disabled) sb.textContent = t("testBtn");
+  setPage(activePage);
+  if (currentState) renderState(currentState);
+  renderNetworks();
+  renderHistory();
+}
+
+function saveHistory(entry) {
+  speedHistory.unshift(entry);
+  if (speedHistory.length > 40) speedHistory = speedHistory.slice(0, 40);
+  localStorage.setItem("t3u_speed_hist", JSON.stringify(speedHistory));
+  renderHistory();
+}
+
+function clearHistory() {
+  speedHistory = [];
+  localStorage.removeItem("t3u_speed_hist");
+  renderHistory();
+}
+
+let lastRxBytes = null;
+let lastTxBytes = null;
+let lastByteTs = null;
+
+function renderMiniTrend() {
+  const svg = document.getElementById("svgMiniTrend");
+  if (!svg) return;
+  const W = 280, H = 54, padY = 6;
+  const chron = [...speedHistory].reverse().slice(-10);
+  const peakEl = document.getElementById("trendStats");
+  const curRate = document.getElementById("liveRate") ? document.getElementById("liveRate").textContent : "0 KB/s";
+  if (!chron.length) {
+    svg.innerHTML = `<line x1="0" y1="${H/2}" x2="${W}" y2="${H/2}" stroke="#E8ECF4" stroke-dasharray="3 4"/>`;
+    if (peakEl) peakEl.innerHTML = `${lang==="en"?"Peak":"Pico"}: <b>—</b> · <b id="liveRate">${curRate}</b>`;
+    return;
+  }
+  const latest = speedHistory[0];
+  if (document.getElementById("valDl").textContent === "--" && latest) {
+    document.getElementById("valDl").textContent = latest.dl;
+    document.getElementById("valUl").textContent = latest.ul;
+    document.getElementById("valPing").textContent = latest.ping;
+    if (latest.ip) document.getElementById("valIp").textContent = latest.ip;
+  }
+  const dls = chron.map(h => parseFloat(h.dl) || 0);
+  const uls = chron.map(h => parseFloat(h.ul) || 0);
+  const peak = Math.max(...dls);
+  if (peakEl) peakEl.innerHTML = `${lang==="en"?"Peak":"Pico"}: <b>${peak.toFixed(0)}M</b> · <b id="liveRate">${curRate}</b>`;
+
+  const maxV = Math.max(20, ...dls, ...uls) * 1.1;
+  const stepX = chron.length > 1 ? W / (chron.length - 1) : 0;
+  const mkPts = arr => arr.map((v, i) => [chron.length > 1 ? i * stepX : W/2, H - padY - (v / maxV) * (H - padY * 2)]);
+  const dlPts = mkPts(dls);
+  const ulPts = mkPts(uls);
+  const dlD = smoothPath(dlPts);
+  const ulD = smoothPath(ulPts);
+  const areaD = dlPts.length > 1 ? `${dlD} L${dlPts[dlPts.length-1][0].toFixed(1)},${H} L${dlPts[0][0].toFixed(1)},${H} Z` : "";
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="gMiniDl" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#4158D0" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#4158D0" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    ${areaD ? `<path d="${areaD}" fill="url(#gMiniDl)"/>` : ""}
+    ${ulPts.length > 1 ? `<path d="${ulD}" fill="none" stroke="#06B6D4" stroke-width="1.3" stroke-linecap="round" opacity="0.85"/>` : ""}
+    ${dlPts.length > 1 ? `<path d="${dlD}" fill="none" stroke="#4158D0" stroke-width="1.6" stroke-linecap="round"/>` : `<circle cx="${dlPts[0][0]}" cy="${dlPts[0][1]}" r="2.8" fill="#4158D0"/>`}
+  `;
+}
+
+function renderHistory() {
+  document.getElementById("sbHistCount").textContent = speedHistory.length;
+  renderHistoryChart();
+  renderMiniTrend();
+  const box = document.getElementById("histBox");
+  if (!speedHistory.length) {
+    box.innerHTML = `<div style="padding:28px 20px;color:var(--muted);font-size:13px;">${t("noHistMsg")}</div>`;
+    return;
+  }
+  box.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>${t("thTime")}</th>
+          <th>${t("thNet")}</th>
+          <th>${t("thSig")}</th>
+          <th>${t("thDl")}</th>
+          <th>${t("thUl")}</th>
+          <th>${t("thPing")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${speedHistory.map(h => `
+          <tr>
+            <td style="color:var(--muted);font-family:ui-monospace,Menlo,monospace;font-size:11.5px;">${h.date ? h.date + " " : ""}${h.time}</td>
+            <td><b>${h.ssid || "—"}</b> <span style="font-size:10.5px;color:var(--muted)">${h.band || ""}</span></td>
+            <td>${h.dbm != null ? h.dbm + " dBm" : "—"}</td>
+            <td><b>${h.dl}</b> Mbps</td>
+            <td><b>${h.ul}</b> Mbps</td>
+            <td><b>${h.ping}</b> ms</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+function renderState(s) {
+  currentState = s;
+  const btn = document.getElementById("vmToggleBtn");
+  const dot = document.getElementById("vmDot");
+  const txt = document.getElementById("vmBtnTxt");
+  if (s.vm_running) {
+    btn.className = "pill-btn pill-stop";
+    dot.className = "dot dot-on";
+    txt.textContent = t("stopVm");
+  } else {
+    btn.className = "pill-btn pill-start";
+    dot.className = "dot dot-off";
+    txt.textContent = t("startVm");
+  }
+
+  document.getElementById("socksDot").className = "dot " + (s.socks_ready ? "dot-on" : "dot-off");
+  document.getElementById("topDot").className = "dot " + (s.connected_ssid ? "dot-on" : "dot-off");
+  document.getElementById("topStatusTxt").textContent = s.connected_ssid
+    ? `${s.connected_ssid} · ${s.signal_dbm != null ? s.signal_dbm + " dBm" : ""}`
+    : (s.vm_running ? t("disconnected") : t("vmStopped"));
+  document.getElementById("discTopBtn").style.display = s.connected_ssid ? "inline-flex" : "none";
+  document.getElementById("ovQrBtn").style.display = s.connected_ssid ? "inline-flex" : "none";
+
+  document.getElementById("heroLed").setAttribute("fill", s.connected_ssid ? "#22C55E" : (s.usb_in_vm ? "#F59E0B" : "#EF4444"));
+  document.getElementById("ifaceTag").textContent = s.iface || "2357:0138";
+  const chip = document.getElementById("heroChip");
+  if (!s.vm_running) chip.textContent = t("vmStopped");
+  else if (!s.usb_in_vm) chip.textContent = t("usbNotAttached");
+  else if (s.connected_ssid) chip.textContent = `${s.band || "Wi-Fi"} · ${s.tx_bitrate || "Online"}`;
+  else chip.textContent = t("readyDisc");
+
+  document.getElementById("sigBadge").innerHTML = s.signal_pct != null
+    ? `<strong>${s.signal_pct}%</strong><span>${t("signal")}</span>`
+    : (s.vm_running ? `<strong>ON</strong><span>vm</span>` : `<strong>OFF</strong><span>vm</span>`);
+  document.getElementById("kpiSsid").textContent = s.connected_ssid || t("disconnected");
+  document.getElementById("kpiIp").textContent = s.ip || "—";
+  document.getElementById("kpiDbm").textContent = s.signal_dbm != null ? `${s.signal_dbm} dBm` : (s.usb_on_mac ? t("usbOnMac") : t("noUsb"));
+  document.getElementById("cnt5g").textContent = s.networks_5g;
+  document.getElementById("cnt2g").textContent = s.networks_2g;
+
+  document.getElementById("valTx").textContent = s.tx_bitrate ? `${s.tx_bitrate}${s.rx_bitrate ? " / " + s.rx_bitrate : ""}` : "—";
+  document.getElementById("ramVal").textContent = `${s.ram_used_mb} / ${s.ram_total_mb} MB`;
+
+  const fmtBytes = b => b >= 1073741824 ? (b/1073741824).toFixed(1)+"G" : (b >= 1048576 ? (b/1048576).toFixed(1)+"M" : (b/1024).toFixed(0)+"K");
+  document.getElementById("hwTxPow").textContent = s.tx_power_dbm != null ? `${s.tx_power_dbm.toFixed(0)} dBm` : "—";
+  document.getElementById("hwChan").textContent = s.channel != null ? `${s.channel}${s.width_mhz ? "·" + s.width_mhz + "M" : ""}` : "—";
+  document.getElementById("hwMimo").textContent = s.mimo_signal ? s.mimo_signal.replace(/\s*,\s*/g, "/") : "—";
+  document.getElementById("hwRetries").textContent = `${s.tx_retries}/${s.tx_failed}`;
+  const snrEl = document.getElementById("hwSnr");
+  snrEl.textContent = (s.snr_a != null && s.snr_b != null) ? `${s.snr_a}/${s.snr_b} dB` : "—";
+  snrEl.parentElement.title = `SNR por antena (A/B)` + (s.evm_db != null ? ` · EVM ${s.evm_db} dB` : "") + (s.igi != null ? ` · IGI 0x${s.igi.toString(16)}` : "");
+
+  const nowTs = Date.now();
+  if (lastRxBytes !== null && lastByteTs !== null && s.rx_bytes >= lastRxBytes) {
+    const dt = Math.max(0.5, (nowTs - lastByteTs) / 1000);
+    const kbps = ((s.rx_bytes - lastRxBytes) + Math.max(0, s.tx_bytes - lastTxBytes)) / dt / 1024;
+    const rateEl = document.getElementById("liveRate");
+    if (rateEl) rateEl.textContent = kbps >= 1024 ? `${(kbps/1024).toFixed(1)} MB/s` : `${kbps.toFixed(0)} KB/s`;
+  }
+  lastRxBytes = s.rx_bytes;
+  lastTxBytes = s.tx_bytes;
+  lastByteTs = nowTs;
+
+  document.getElementById("barC1").style.height = Math.max(8, s.cpu_core1_pct) + "%";
+  document.getElementById("barC2").style.height = Math.max(8, s.cpu_core2_pct) + "%";
+  document.getElementById("barRam").style.height = Math.max(8, s.ram_pct) + "%";
+  document.getElementById("lblC1").textContent = `(${s.cpu_core1_pct}%)`;
+  document.getElementById("lblC2").textContent = `(${s.cpu_core2_pct}%)`;
+  document.getElementById("lblRam").textContent = `(${s.ram_pct}%)`;
+
+  if (!livePaused) {
+    if (s.signal_dbm != null) {
+      liveSigSeries.push(s.signal_dbm);
+      if (liveSigSeries.length > 30) liveSigSeries.shift();
+    }
+    if (s.ping_ms != null) {
+      livePingSeries.push(s.ping_ms);
+      if (livePingSeries.length > 30) livePingSeries.shift();
+    }
+    renderLiveCharts();
+  }
+}
+
+function renderNetworks() {
+  const c5 = allNetworks.filter(n => n.band === "5 GHz").length;
+  const c2 = allNetworks.filter(n => n.band === "2.4 GHz").length;
+  document.getElementById("pill5g").textContent = c5;
+  document.getElementById("pill2g").textContent = c2;
+  document.getElementById("sbNetCount").textContent = allNetworks.length;
+
+  const el = document.getElementById("netList");
+  if (!currentState || !currentState.vm_running) {
+    el.innerHTML = `<div style="padding:28px 20px;color:var(--muted);font-size:13px;">${t("vmStoppedMsg")}</div>`;
+    return;
+  }
+  const list = allNetworks.filter(n => (n.band === "5 GHz" && show5g) || (n.band === "2.4 GHz" && show2g));
+  if (!list.length) {
+    el.innerHTML = `<div style="padding:28px 20px;color:var(--muted);font-size:13px;">${t("noNetsMsg")}</div>`;
+    return;
+  }
+  el.innerHTML = list.map(n => `
+    <div class="net-item ${n.in_use ? 'active' : ''}" onclick='openNetModal(${JSON.stringify(n)})'>
+      <div class="net-left">
+        <div class="wifi-ico">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+            <path d="M2.5 9.2a14.5 14.5 0 0 1 19 0" opacity="${n.signal >= 70 ? 1 : 0.28}"/>
+            <path d="M6 12.8a9.5 9.5 0 0 1 12 0" opacity="${n.signal >= 45 ? 1 : 0.28}"/>
+            <path d="M9.5 16.4a4.5 4.5 0 0 1 5 0" opacity="${n.signal >= 20 ? 1 : 0.28}"/>
+            <circle cx="12" cy="19.6" r="1.5" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
+        <div>
+          <div class="net-ssid">${n.ssid}</div>
+          <div class="net-sub">${n.band} · Ch ${n.chan} · ${n.security === "Aberta" ? t("openSec") : n.security}</div>
+        </div>
+      </div>
+      <div class="net-right">
+        <div class="net-sig">${n.signal}%</div>
+        <div class="net-rate">${n.in_use ? t("connected") : n.rate}</div>
+      </div>
+    </div>
+  `).join("");
+}
+
+function togglePass() {
+  const pass = document.getElementById("mPass");
+  const show = pass.type === "password";
+  pass.type = show ? "text" : "password";
+  document.getElementById("eyeIco").innerHTML = show
+    ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'
+    : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+}
+
+let lastQrPassword = "";
+
+function copyQrPass() {
+  if (!lastQrPassword) return;
+  if (navigator.clipboard) navigator.clipboard.writeText(lastQrPassword).catch(() => {});
+  toast(lang === "en" ? "Wi-Fi password copied!" : "Senha do Wi-Fi copiada!");
+}
+
+async function loadQrForModal(ssidOverride) {
+  const ssid = ssidOverride || (modalNet && modalNet.ssid) || (currentState && currentState.connected_ssid);
+  if (!ssid) return;
+  const box = document.getElementById("mQrBox");
+  const svgEl = document.getElementById("mQrSvg");
+  const passEl = document.getElementById("mQrPass");
+  box.style.display = "flex";
+  svgEl.innerHTML = `<div style="padding:20px;font-size:12px;color:var(--muted)">...</div>`;
+  passEl.textContent = "";
+  const r = await fetch("/api/wifi/qr?ssid=" + encodeURIComponent(ssid));
+  const j = await r.json();
+  if (j.ok) {
+    lastQrPassword = j.password || "";
+    svgEl.innerHTML = j.svg;
+    passEl.textContent = j.password ? `${j.password} · ${t("copyBtn")}` : t("openSec");
+  } else {
+    box.style.display = "none";
+    toast(j.message || "QR indisponível");
+  }
+}
+
+function openConnectedQr() {
+  if (!currentState || !currentState.connected_ssid) return;
+  modalNet = {
+    ssid: currentState.connected_ssid,
+    band: currentState.band || "Wi-Fi",
+    chan: "",
+    signal: currentState.signal_pct || 100,
+    security: "WPA",
+    in_use: true
+  };
+  document.getElementById("mTitle").textContent = currentState.connected_ssid;
+  document.getElementById("mSub").textContent = `${currentState.band || "Wi-Fi"} · ${currentState.ip || ""}`;
+  document.getElementById("mPassWrap").style.display = "none";
+  document.getElementById("mDiscBtn").style.display = "inline-block";
+  document.getElementById("mConnBtn").style.display = "none";
+  document.getElementById("modalBg").style.display = "flex";
+  loadQrForModal(currentState.connected_ssid);
+}
+
+function openNetModal(n) {
+  modalNet = n;
+  document.getElementById("mTitle").textContent = n.ssid;
+  document.getElementById("mSub").textContent = `${n.band} · ${t("chanLabel")} ${n.chan} · ${t("sigLabel")} ${n.signal}% · ${n.security === "Aberta" ? t("openSec") : n.security}`;
+  const pass = document.getElementById("mPass");
+  const wrap = document.getElementById("mPassWrap");
+  pass.value = "";
+  pass.type = "password";
+  document.getElementById("eyeIco").innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+  wrap.style.display = (n.in_use || n.security === "Aberta") ? "none" : "block";
+  document.getElementById("mQrBox").style.display = "none";
+  document.getElementById("mDiscBtn").style.display = n.in_use ? "inline-block" : "none";
+  document.getElementById("mConnBtn").style.display = n.in_use ? "none" : "inline-block";
+  document.getElementById("modalBg").style.display = "flex";
+  if (n.in_use) {
+    loadQrForModal(n.ssid);
+  } else if (n.security !== "Aberta") {
+    setTimeout(() => pass.focus(), 40);
+  }
+}
+
+function closeModal() { document.getElementById("modalBg").style.display = "none"; }
+
+async function submitConnect() {
+  if (!modalNet) return;
+  const password = document.getElementById("mPass").value;
+  const ssid = modalNet.ssid;
+  closeModal();
+  toast(t("toastConn") + ssid + "...", 8000);
+  const r = await fetch("/api/connect", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ssid, password})
+  });
+  const j = await r.json();
+  toast(j.message || (j.ok ? t("connected") : "Error"), 4000);
+  refreshAll(false);
+}
+
+async function disconnectWifi() {
+  toast(t("toastDisc"));
+  const r = await fetch("/api/disconnect", {method: "POST"});
+  const j = await r.json();
+  toast(j.message);
+  refreshAll(false);
+}
+
+async function toggleVm() {
+  const stop = currentState && currentState.vm_running;
+  toast(stop ? t("toastStopVm") : t("toastStartVm"), 12000);
+  const r = await fetch(stop ? "/api/vm/stop" : "/api/vm/start", {method: "POST"});
+  const j = await r.json();
+  toast(j.message, 4000);
+  refreshAll(false);
+}
+
+async function attachUsb() {
+  toast(t("toastAttach"));
+  const r = await fetch("/api/usb/attach", {method: "POST"});
+  const j = await r.json();
+  toast(j.message, 4000);
+  refreshAll(false);
+}
+
+async function runSpeedtest() {
+  const btn = document.getElementById("speedBtn");
+  btn.disabled = true;
+  btn.textContent = t("testingBtn");
+  toast(t("toastSpeed"), 25000);
+  try {
+    const r = await fetch("/api/speedtest", {method: "POST"});
+    const j = await r.json();
+    if (j.ok) {
+      document.getElementById("valDl").textContent = j.download_mbps.toFixed(1);
+      document.getElementById("valUl").textContent = j.upload_mbps.toFixed(1);
+      document.getElementById("valPing").textContent = j.ping_ms.toFixed(1);
+      document.getElementById("valIp").textContent = j.external_ip || "—";
+      const now = new Date();
+      const ddmm = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const hhmm = now.toTimeString().slice(0, 8);
+      saveHistory({
+        date: ddmm,
+        time: hhmm,
+        ip: j.external_ip || "",
+        ssid: currentState ? currentState.connected_ssid : "",
+        band: currentState ? currentState.band : "",
+        dbm: currentState ? currentState.signal_dbm : null,
+        dl: j.download_mbps.toFixed(1),
+        ul: j.upload_mbps.toFixed(1),
+        ping: j.ping_ms.toFixed(1),
+      });
+      toast(`↓ ${j.download_mbps} Mbps · ↑ ${j.upload_mbps} Mbps · ${j.ping_ms} ms`, 5000);
+    } else {
+      toast(j.message || "Error", 4500);
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = t("testBtn");
+  }
+}
+
+function refreshAll(rescan=false) {
+  if (rescan) toast(t("toastScan"), 4000);
+  fetch("/api/state")
+    .then(r => r.json())
+    .then(st => { if (st) { renderState(st); renderNetworks(); } })
+    .catch(() => {});
+  fetch("/api/networks" + (rescan ? "?rescan=1" : ""))
+    .then(r => r.json())
+    .then(nets => { allNetworks = Array.isArray(nets) ? nets : []; renderNetworks(); })
+    .catch(() => {});
+}
+
+applyLang();
+refreshAll(false);
+
+// Unified titlebar: drag the window from any non-interactive spot in the top 54px
+document.addEventListener("mousedown", e => {
+  if (e.button !== 0 || e.clientY > 54) return;
+  if (e.target.closest("button, a, input, label, .lang-switch, .switch")) return;
+  try { window.webkit.messageHandlers.win.postMessage("drag"); } catch(_) {}
+});
+document.addEventListener("dblclick", e => {
+  if (e.clientY > 54 || e.target.closest("button, a, input, label")) return;
+  try { window.webkit.messageHandlers.win.postMessage("zoom"); } catch(_) {}
+});
+setInterval(() => {
+  fetch("/api/state").then(r => r.json()).then(renderState).catch(() => {});
+}, 4000);
+</script>
+</body>
+</html>

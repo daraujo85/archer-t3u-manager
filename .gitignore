@@ -1,0 +1,16 @@
+# Rust build artifacts
+/target
+
+# macOS clutter
+.DS_Store
+*.log
+
+# Generated icon intermediates (AppIcon.icns is tracked)
+assets/AppIcon.iconset/
+assets/icon_1024.png
+
+# VM disk images and secrets
+*.qcow2
+*.iso
+*.fd
+*.sock
