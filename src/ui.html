@@ -1659,8 +1659,9 @@ function toast(msg, ms=3200) {
 
 function openGateway(ev) {
   ev.preventDefault();
-  if (!currentState || !currentState.gateway) return;
-  const url = `http://${currentState.gateway}`;
+  if (!currentState) return;
+  const url = currentState.router_url || (currentState.gateway ? `http://${currentState.gateway}` : "");
+  if (!url) return;
   try {
     window.webkit.messageHandlers.win.postMessage("openUrl:" + url);
   } catch(_) {
@@ -2081,10 +2082,11 @@ function renderState(s) {
   document.getElementById("kpiDbm").textContent = s.signal_dbm != null ? `${s.signal_dbm} dBm` : (s.usb_on_mac ? t("usbOnMac") : t("noUsb"));
   const gwRow = document.getElementById("kpiGwRow");
   const gwLink = document.getElementById("kpiGwLink");
-  if (s.gateway) {
+  const displayRouterIp = s.router_ip || s.gateway;
+  if (displayRouterIp) {
     gwRow.style.display = "block";
-    gwLink.textContent = `${s.gateway} ↗`;
-    gwLink.title = `http://${s.gateway}`;
+    gwLink.textContent = `${displayRouterIp} ↗`;
+    gwLink.title = s.router_url || `http://${displayRouterIp}`;
   } else {
     gwRow.style.display = "none";
   }

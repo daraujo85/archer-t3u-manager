@@ -119,6 +119,8 @@ struct SystemState {
     connected_ssid: String,
     ip: String,
     gateway: String,
+    router_ip: String,
+    router_url: String,
     signal_dbm: Option<i32>,
     signal_pct: Option<u8>,
     ping_ms: Option<f64>,
@@ -291,6 +293,8 @@ async fn api_state() -> impl IntoResponse {
         connected_ssid: String::new(),
         ip: String::new(),
         gateway: String::new(),
+        router_ip: String::new(),
+        router_url: String::new(),
         signal_dbm: None,
         signal_pct: None,
         ping_ms: None,
@@ -377,6 +381,9 @@ state = "disconnected"
 conn = ""
 ip = ""
 gw = ""
+router_ip = ""
+router_url = ""
+bssid = ""
 sig_dbm = None
 freq = None
 tx = ""
@@ -428,7 +435,9 @@ if iface:
     link = run(["/usr/sbin/iw", "dev", iface, "link"])
     for line in link.splitlines():
         s = line.strip()
-        if s.startswith("signal:"):
+        if s.startswith("Connected to "):
+            bssid = s.split()[2].lower()
+        elif s.startswith("signal:"):
             try: sig_dbm = int(s.split()[1])
             except Exception: pass
         elif s.startswith("freq:"):
@@ -474,6 +483,60 @@ if iface:
         if gm: igi = int(gm.group(1), 16)
     except Exception:
         pass
+    if conn and gw:
+        cache_path = "/tmp/t3u_router_cache.json"
+        ckey = f"{bssid}|{gw}"
+        cached = None
+        try:
+            with open(cache_path) as cf:
+                cdata = json.load(cf)
+                if cdata.get("key") == ckey:
+                    cached = cdata
+        except Exception:
+            pass
+        if cached:
+            router_ip = cached.get("router_ip", gw)
+            router_url = cached.get("router_url", f"http://{gw}")
+        else:
+            neigh = {}
+            for nl in run(["ip", "neigh", "show", "dev", iface]).splitlines():
+                np = nl.split()
+                if len(np) >= 5 and np[3] == "lladdr":
+                    neigh[np[0]] = np[4].lower()
+            gw_mac = neigh.get(gw, "")
+            same_hw = bool(bssid and gw_mac and (bssid[:14] == gw_mac[:14] or bssid[:11] == gw_mac[:11]))
+            router_ip = gw
+            router_url = f"http://{gw}"
+            if not same_hw:
+                ap_ip = ""
+                if bssid:
+                    for nip, nmac in neigh.items():
+                        if bssid[:14] == nmac[:14] or bssid[:11] == nmac[:11]:
+                            ap_ip = nip
+                            break
+                subnet = ".".join(ip.split(".")[:3]) + "." if ip.count(".") == 3 else ""
+                found_dom = ""
+                found_ip = ""
+                for dom in ("tplinkwifi.net", "tplinkrepeater.net", "miwifi.com", "router.asus.com", "mwlogin.net", "tendawifi.com"):
+                    hout = run(["timeout", "0.5", "getent", "ahostsv4", dom])
+                    if hout:
+                        dip = hout.splitlines()[0].split()[0]
+                        if dip and (dip.startswith(subnet) or dip.startswith(("192.168.", "10.", "172.16.", "172.17.", "172.18.", "172.19."))):
+                            if not ap_ip or dip == ap_ip or dip != gw:
+                                found_dom = dom
+                                found_ip = dip
+                                break
+                if found_dom:
+                    router_ip = found_ip
+                    router_url = f"http://{found_dom}/"
+                elif ap_ip:
+                    router_ip = ap_ip
+                    router_url = f"http://{ap_ip}"
+            try:
+                with open(cache_path, "w") as cf:
+                    json.dump({"key": ckey, "router_ip": router_ip, "router_url": router_url}, cf)
+            except Exception:
+                pass
     ping_ms = None
     if conn:
         pout = run(["ping", "-I", iface, "-c", "1", "-W", "1", "1.1.1.1"])
@@ -499,6 +562,8 @@ print(json.dumps({
     "conn": conn,
     "ip": ip,
     "gw": gw,
+    "router_ip": router_ip,
+    "router_url": router_url,
     "sig_dbm": sig_dbm,
     "ping_ms": ping_ms,
     "freq": freq,
@@ -536,6 +601,8 @@ print(json.dumps({
             st.connected_ssid = v["conn"].as_str().unwrap_or("").to_string();
             st.ip = v["ip"].as_str().unwrap_or("").to_string();
             st.gateway = v["gw"].as_str().unwrap_or("").to_string();
+            st.router_ip = v["router_ip"].as_str().unwrap_or("").to_string();
+            st.router_url = v["router_url"].as_str().unwrap_or("").to_string();
             st.signal_dbm = v["sig_dbm"].as_i64().map(|x| x as i32);
             if let Some(dbm) = st.signal_dbm {
                 let pct = ((dbm + 90).clamp(0, 60) * 100 / 60) as u8;
