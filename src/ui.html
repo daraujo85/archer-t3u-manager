@@ -309,6 +309,22 @@
     padding: 14px 18px 12px;
     margin-bottom: 14px;
   }
+  .spec-xaxis {
+    display: grid;
+    margin-top: 6px;
+    padding: 0 10px 0 22px;
+    text-align: center;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .spec-xaxis span {
+    padding: 2px 0;
+    border-radius: 6px;
+  }
+  .spec-xaxis span.x-main { color: var(--ink); font-weight: 700; }
+  .spec-xaxis span.x-best { color: #15803D; background: #E9F9EF; font-weight: 800; }
+  .spec-xaxis span.x-yours { color: #FFFFFF; background: var(--royal-1); font-weight: 800; }
   .spec-card:last-child { margin-bottom: 0; }
 
   /* Overview Grid */
@@ -1172,7 +1188,8 @@
               <span id="spec2gSub">—</span>
             </div>
           </div>
-          <svg id="svgSpec2g" style="width:100%;height:148px;display:block;overflow:visible;" viewBox="0 0 640 148" preserveAspectRatio="none"></svg>
+          <svg id="svgSpec2g" style="width:100%;height:124px;display:block;overflow:visible;" viewBox="0 0 640 124" preserveAspectRatio="none"></svg>
+          <div id="xAxis2g" class="spec-xaxis" style="grid-template-columns:repeat(13,1fr);"></div>
         </div>
 
         <div class="spec-card">
@@ -1184,7 +1201,8 @@
               <span id="spec5gSub">—</span>
             </div>
           </div>
-          <svg id="svgSpec5g" style="width:100%;height:148px;display:block;overflow:visible;" viewBox="0 0 640 148" preserveAspectRatio="none"></svg>
+          <svg id="svgSpec5g" style="width:100%;height:124px;display:block;overflow:visible;" viewBox="0 0 640 124" preserveAspectRatio="none"></svg>
+          <div id="xAxis5g" class="spec-xaxis" style="grid-template-columns:repeat(9,1fr);"></div>
         </div>
       </section>
 
@@ -1661,22 +1679,21 @@ function renderChannels() {
 
   // 1) 2.4 GHz Overlapping RF Lobes (Channels 1..13)
   const svg2 = document.getElementById("svgSpec2g");
-  const W = 640, H = 148, padL = 26, padR = 16, padT = 22, padB = 24;
+  const W = 640, H = 124, padL = 26, padR = 12, padT = 18, padB = 4;
   const plotW = W - padL - padR, plotH = H - padT - padB;
-  const xFor2g = ch => padL + ((ch - 1) / 12) * plotW;
+  const xFor2g = ch => padL + ((ch - 0.5) / 13) * plotW;
   const baseY = padT + plotH;
 
   let lobes2 = "";
   let yourLabel2 = "";
   const palette = ["#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#06B6D4", "#64748B"];
-  // Draw neighbors first, then your connected AP on top
   const sorted2g = [...(d.aps_2g || [])].sort((a, b) => (a.in_use ? 1 : 0) - (b.in_use ? 1 : 0));
   sorted2g.forEach((ap, idx) => {
     const cx = xFor2g(ap.chan);
-    const halfW = (2.0 / 12) * plotW;
+    const halfW = (2.0 / 13) * plotW;
     const h = Math.max(12, (ap.signal / 100) * (plotH - 8));
-    const x1 = Math.max(padL - 8, cx - halfW);
-    const x2 = Math.min(W - padR + 8, cx + halfW);
+    const x1 = Math.max(padL - 4, cx - halfW);
+    const x2 = Math.min(W - padR + 4, cx + halfW);
     const peakY = baseY - h;
     const col = ap.in_use ? "#4158D0" : palette[idx % palette.length];
     const fillOp = ap.in_use ? 0.28 : 0.11;
@@ -1684,35 +1701,34 @@ function renderChannels() {
     lobes2 += `<path d="${path} Z" fill="${col}" fill-opacity="${fillOp}"/>`;
     lobes2 += `<path d="${path}" fill="none" stroke="${col}" stroke-width="${ap.in_use ? 2.4 : 1.3}" stroke-opacity="${ap.in_use ? 1 : 0.72}"><title>${ap.ssid} · Ch ${ap.chan} · ${ap.signal}%</title></path>`;
     if (ap.in_use) {
-      yourLabel2 = `<text x="${cx.toFixed(1)}" y="${Math.max(11, peakY - 4).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#4158D0">● ${ap.ssid} (Ch ${ap.chan})</text>`;
+      yourLabel2 = `<text x="${cx.toFixed(1)}" y="${Math.max(11, peakY - 4).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#4158D0">● ${ap.ssid}</text>`;
     }
   });
 
-  // Best 2.4 GHz channel vertical marker
   const bx2 = xFor2g(d.best_2g);
-  let xTicks2 = "";
-  for (let ch = 1; ch <= 13; ch++) {
-    const x = xFor2g(ch);
-    const isBest = ch === d.best_2g;
-    const isYours = curIs2g && ch === d.current_chan;
-    const isMain = ch === 1 || ch === 6 || ch === 11;
-    const fill = isYours ? "#4158D0" : (isBest ? "#15803D" : (isMain ? "#181D31" : "#9AA3B5"));
-    xTicks2 += `<text x="${x.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="${isBest || isYours ? 10 : 9.5}" font-weight="${isBest || isYours || isMain ? 800 : 500}" fill="${fill}">${ch}</text>`;
-  }
-
   svg2.innerHTML = `
     <line x1="${padL}" y1="${padT}" x2="${W-padR}" y2="${padT}" stroke="#F3F5FA"/>
     <line x1="${padL}" y1="${padT + plotH/2}" x2="${W-padR}" y2="${padT + plotH/2}" stroke="#F3F5FA"/>
     <line x1="${padL}" y1="${baseY}" x2="${W-padR}" y2="${baseY}" stroke="#E6EAF2"/>
     <text x="0" y="${padT+3}" font-size="8.5" fill="#A0A8BA">100%</text>
     <text x="4" y="${padT+plotH/2+3}" font-size="8.5" fill="#A0A8BA">50%</text>
-    <text x="8" y="${baseY+3}" font-size="8.5" fill="#A0A8BA">0%</text>
+    <text x="8" y="${baseY}" font-size="8.5" fill="#A0A8BA">0%</text>
     ${lobes2}
     <line x1="${bx2.toFixed(1)}" y1="${padT - 2}" x2="${bx2.toFixed(1)}" y2="${baseY}" stroke="#22C55E" stroke-width="1.6" stroke-dasharray="4 3"/>
-    <text x="${bx2.toFixed(1)}" y="${padT - 7}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#15803D">★ Ch ${d.best_2g}</text>
+    <text x="${bx2.toFixed(1)}" y="${padT - 5}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#15803D">★ Ch ${d.best_2g}</text>
     ${yourLabel2}
-    ${xTicks2}
   `;
+
+  // Crisp HTML X-axis for 2.4 GHz channels 1..13
+  let xHtml2 = "";
+  for (let ch = 1; ch <= 13; ch++) {
+    const isBest = ch === d.best_2g;
+    const isYours = curIs2g && ch === d.current_chan;
+    const isMain = ch === 1 || ch === 6 || ch === 11;
+    const cls = isYours ? "x-yours" : (isBest ? "x-best" : (isMain ? "x-main" : ""));
+    xHtml2 += `<span class="${cls}">${isBest && !isYours ? "★" : ""}${ch}</span>`;
+  }
+  document.getElementById("xAxis2g").innerHTML = xHtml2;
 
   // 2) 5 GHz Channel Congestion Bars (36, 40, 44, 48, 149, 153, 157, 161, 165)
   const svg5 = document.getElementById("svgSpec5g");
@@ -1722,6 +1738,7 @@ function renderChannels() {
   const barW = Math.min(36, barSlot * 0.54);
 
   let bars5 = "";
+  let xHtml5 = "";
   scores5.forEach((s, i) => {
     const cx = padL + i * barSlot + barSlot / 2;
     const isBest = s.chan === d.best_5g;
@@ -1738,9 +1755,10 @@ function renderChannels() {
     } else if (s.ap_count > 0) {
       bars5 += `<text x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#64748B">${s.ap_count} AP</text>`;
     }
-    const tickCol = isConnected ? "#4158D0" : (isBest ? "#15803D" : "#64748B");
-    bars5 += `<text x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="${isBest || isConnected ? 10 : 9.5}" font-weight="${isBest || isConnected ? 800 : 600}" fill="${tickCol}">${s.chan}</text>`;
+    const cls = isConnected ? "x-yours" : (isBest ? "x-best" : "");
+    xHtml5 += `<span class="${cls}">${isBest && !isConnected ? "★ " : ""}${s.chan}</span>`;
   });
+  document.getElementById("xAxis5g").innerHTML = xHtml5;
 
   svg5.innerHTML = `
     <line x1="${padL}" y1="${padT}" x2="${W-padR}" y2="${padT}" stroke="#F3F5FA"/>
