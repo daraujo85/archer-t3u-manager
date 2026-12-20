@@ -367,12 +367,55 @@
     position: absolute;
     inset: 18px 6px 4px;
     border-radius: 14px;
+    overflow: hidden;
     background: linear-gradient(180deg, #B5BAC6 0%, #838998 100%);
     transition: background .35s ease, box-shadow .35s ease;
   }
-  .hero-pedestal.connected {
-    background: linear-gradient(135deg, #D1FAE5 0%, #6EE7B7 55%, #34D399 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  .hero-box.connected .hero-pedestal {
+    background: linear-gradient(125deg, #D1FAE5 0%, #6EE7B7 38%, #34D399 72%, #A7F3D0 100%);
+    background-size: 220% 220%;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    animation: heroGlow 6s ease-in-out infinite;
+  }
+  .hero-box.connected .hero-pedestal::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.28) 50%, transparent 75%);
+    transform: translateX(-120%);
+    animation: heroShimmer 5.5s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .hero-box .rf-wave {
+    opacity: 0.22;
+    transition: opacity .35s ease, stroke .35s ease;
+  }
+  .hero-box.connected .rf-wave-in {
+    stroke: #047857;
+    animation: rfWavePulse 2.2s ease-in-out infinite;
+  }
+  .hero-box.connected .rf-wave-out {
+    stroke: rgba(4, 120, 87, 0.72);
+    animation: rfWavePulse 2.2s ease-in-out 0.35s infinite;
+  }
+  .hero-box.connected #heroLed {
+    animation: ledPulse 2.2s ease-in-out infinite;
+  }
+  @keyframes heroGlow {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+  @keyframes heroShimmer {
+    0%, 55% { transform: translateX(-120%); }
+    100% { transform: translateX(120%); }
+  }
+  @keyframes rfWavePulse {
+    0%, 100% { opacity: 0.25; }
+    45% { opacity: 1; }
+  }
+  @keyframes ledPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
   }
   .hero-svg {
     position: relative;
@@ -1003,7 +1046,7 @@
                 <span id="ifaceTag" style="font-size:11px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;">2357:0138</span>
               </div>
             </div>
-            <div class="hero-box">
+            <div id="heroBox" class="hero-box">
               <div id="heroPedestal" class="hero-pedestal"></div>
               <svg class="hero-svg" viewBox="0 0 240 145" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <rect x="111" y="6" width="18" height="86" rx="7" fill="url(#antGrad)"/>
@@ -1016,10 +1059,10 @@
                 <rect x="166" y="103" width="24" height="18" rx="2" fill="url(#metalGrad)"/>
                 <rect x="176" y="107" width="6" height="4" rx="1" fill="#4B5563"/>
                 <rect x="176" y="113" width="6" height="4" rx="1" fill="#4B5563"/>
-                <path d="M96 36 C86 44 86 58 96 66" stroke="rgba(94,135,255,0.75)" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M86 28 C72 40 72 62 86 74" stroke="rgba(87,227,240,0.55)" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M144 36 C154 44 154 58 144 66" stroke="rgba(94,135,255,0.75)" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M154 28 C168 40 168 62 154 74" stroke="rgba(87,227,240,0.55)" stroke-width="2.5" stroke-linecap="round"/>
+                <path class="rf-wave rf-wave-in" d="M96 36 C86 44 86 58 96 66" stroke="rgba(94,135,255,0.75)" stroke-width="2.5" stroke-linecap="round"/>
+                <path class="rf-wave rf-wave-out" d="M86 28 C72 40 72 62 86 74" stroke="rgba(87,227,240,0.55)" stroke-width="2.5" stroke-linecap="round"/>
+                <path class="rf-wave rf-wave-in" d="M144 36 C154 44 154 58 144 66" stroke="rgba(94,135,255,0.75)" stroke-width="2.5" stroke-linecap="round"/>
+                <path class="rf-wave rf-wave-out" d="M154 28 C168 40 168 62 154 74" stroke="rgba(87,227,240,0.55)" stroke-width="2.5" stroke-linecap="round"/>
                 <defs>
                   <linearGradient id="antGrad" x1="111" y1="6" x2="129" y2="92" gradientUnits="userSpaceOnUse">
                     <stop stop-color="#363D52"/><stop offset="1" stop-color="#151926"/>
@@ -2022,7 +2065,7 @@ function renderState(s) {
   document.getElementById("ovQrBtn").style.display = s.connected_ssid ? "inline-flex" : "none";
 
   document.getElementById("heroLed").setAttribute("fill", s.connected_ssid ? "#22C55E" : (s.usb_in_vm ? "#F59E0B" : "#EF4444"));
-  document.getElementById("heroPedestal").classList.toggle("connected", Boolean(s.connected_ssid));
+  document.getElementById("heroBox").classList.toggle("connected", Boolean(s.connected_ssid));
   document.getElementById("ifaceTag").textContent = s.iface || "2357:0138";
   const chip = document.getElementById("heroChip");
   if (!s.vm_running) chip.textContent = t("vmStopped");
