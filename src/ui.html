@@ -1166,17 +1166,25 @@
         <div class="spec-card">
           <div class="chart-head" style="margin-bottom:8px;">
             <h3><span class="leg-dot" style="background:#F59E0B"></span><span data-i18n="spec2gTitle">Espectro 2.4 GHz (Canais 1 – 13)</span></h3>
-            <span id="spec2gSub" style="font-size:11px;color:var(--muted);">—</span>
+            <div style="display:flex;align-items:center;gap:12px;font-size:10.5px;color:var(--muted);">
+              <span><i class="leg-dot" style="background:#4158D0;margin-right:4px;"></i><span data-i18n="legYours">Sua rede</span></span>
+              <span><i class="leg-dot" style="background:#22C55E;margin-right:4px;"></i><span data-i18n="legBest">Ideal</span></span>
+              <span id="spec2gSub">—</span>
+            </div>
           </div>
-          <svg id="svgSpec2g" style="width:100%;height:145px;display:block;overflow:visible;" viewBox="0 0 640 145" preserveAspectRatio="none"></svg>
+          <svg id="svgSpec2g" style="width:100%;height:148px;display:block;overflow:visible;" viewBox="0 0 640 148" preserveAspectRatio="none"></svg>
         </div>
 
         <div class="spec-card">
           <div class="chart-head" style="margin-bottom:8px;">
             <h3><span class="leg-dot" style="background:#4158D0"></span><span data-i18n="spec5gTitle">Espectro 5 GHz (UNII-1 & UNII-3)</span></h3>
-            <span id="spec5gSub" style="font-size:11px;color:var(--muted);">—</span>
+            <div style="display:flex;align-items:center;gap:12px;font-size:10.5px;color:var(--muted);">
+              <span><i class="leg-dot" style="background:#4158D0;margin-right:4px;"></i><span data-i18n="legYours">Sua rede</span></span>
+              <span><i class="leg-dot" style="background:#22C55E;margin-right:4px;"></i><span data-i18n="legBest">Ideal</span></span>
+              <span id="spec5gSub">—</span>
+            </div>
           </div>
-          <svg id="svgSpec5g" style="width:100%;height:145px;display:block;overflow:visible;" viewBox="0 0 640 145" preserveAspectRatio="none"></svg>
+          <svg id="svgSpec5g" style="width:100%;height:148px;display:block;overflow:visible;" viewBox="0 0 640 148" preserveAspectRatio="none"></svg>
         </div>
       </section>
 
@@ -1422,6 +1430,8 @@ const I18N = {
     best5gLbl: "Melhor Canal · 5 GHz",
     spec2gTitle: "Espectro 2.4 GHz (Canais 1 – 13)",
     spec5gTitle: "Espectro 5 GHz (UNII-1 & UNII-3)",
+    legYours: "Sua rede",
+    legBest: "Ideal",
     stFree: "Livre",
     stGood: "Bom",
     stModerate: "Moderado",
@@ -1496,6 +1506,8 @@ const I18N = {
     best5gLbl: "Best Channel · 5 GHz",
     spec2gTitle: "2.4 GHz Spectrum (Channels 1 – 13)",
     spec5gTitle: "5 GHz Spectrum (UNII-1 & UNII-3)",
+    legYours: "Your network",
+    legBest: "Best",
     stFree: "Free",
     stGood: "Good",
     stModerate: "Moderate",
@@ -1605,46 +1617,75 @@ function renderChannels() {
   if (!channelData) return;
   const d = channelData;
 
-  // Recommendation cards
+  // Recommendation cards (highlighting your connected network & whether to move)
   const sc2 = (d.scores_2g || []).find(s => s.chan === d.best_2g) || { ap_count: 0, interference: 0, status: "free" };
   const sc5 = (d.scores_5g || []).find(s => s.chan === d.best_5g) || { ap_count: 0, interference: 0, status: "free" };
   const b2 = statusBadgeMeta(sc2.status);
   const b5 = statusBadgeMeta(sc5.status);
 
-  document.getElementById("rec2gChan").textContent = `${t("chanLabel")} ${d.best_2g}`;
-  document.getElementById("rec2gMeta").textContent = `${sc2.ap_count} APs · ${lang==="en"?"Interference":"Interferência"} ${sc2.interference}`;
+  const curIs2g = d.current_band === "2.4 GHz" && d.current_chan != null;
+  const curIs5g = d.current_band === "5 GHz" && d.current_chan != null;
+
+  document.getElementById("rec2gChan").textContent = curIs2g && d.current_chan !== d.best_2g
+    ? `Ch ${d.current_chan} → Ch ${d.best_2g}`
+    : `${t("chanLabel")} ${d.best_2g}`;
+  document.getElementById("rec2gMeta").textContent = curIs2g
+    ? `${d.current_ssid} (Ch ${d.current_chan}) · ${sc2.ap_count} ${lang==="en"?"neighbors":"vizinhos"}`
+    : `${sc2.ap_count} ${lang==="en"?"neighbors":"vizinhos"} · ${lang==="en"?"Interference":"Interferência"} ${sc2.interference}`;
   const elB2 = document.getElementById("rec2gBadge");
-  elB2.textContent = b2.txt; elB2.className = "rec-badge " + b2.cls;
+  if (curIs2g && d.current_chan === d.best_2g) {
+    elB2.textContent = lang === "en" ? "✓ Optimal" : "✓ Já no ideal";
+    elB2.className = "rec-badge st-free";
+  } else {
+    elB2.textContent = b2.txt;
+    elB2.className = "rec-badge " + b2.cls;
+  }
 
-  document.getElementById("rec5gChan").textContent = `${t("chanLabel")} ${d.best_5g}`;
-  document.getElementById("rec5gMeta").textContent = `${sc5.ap_count} APs · ${lang==="en"?"Interference":"Interferência"} ${sc5.interference}`;
+  document.getElementById("rec5gChan").textContent = curIs5g && d.current_chan !== d.best_5g
+    ? `Ch ${d.current_chan} → Ch ${d.best_5g}`
+    : `${t("chanLabel")} ${d.best_5g}`;
+  document.getElementById("rec5gMeta").textContent = curIs5g
+    ? `${d.current_ssid} (Ch ${d.current_chan}) · ${sc5.ap_count} ${lang==="en"?"neighbors":"vizinhos"}`
+    : `${sc5.ap_count} ${lang==="en"?"neighbors":"vizinhos"} · ${lang==="en"?"Interference":"Interferência"} ${sc5.interference}`;
   const elB5 = document.getElementById("rec5gBadge");
-  elB5.textContent = b5.txt; elB5.className = "rec-badge " + b5.cls;
+  if (curIs5g && d.current_chan === d.best_5g) {
+    elB5.textContent = lang === "en" ? "✓ Optimal" : "✓ Já no ideal";
+    elB5.className = "rec-badge st-free";
+  } else {
+    elB5.textContent = b5.txt;
+    elB5.className = "rec-badge " + b5.cls;
+  }
 
-  document.getElementById("spec2gSub").textContent = `${(d.aps_2g||[]).length} APs · ★ ${t("chanLabel")} ${d.best_2g}`;
-  document.getElementById("spec5gSub").textContent = `${(d.aps_5g||[]).length} APs · ★ ${t("chanLabel")} ${d.best_5g}`;
+  document.getElementById("spec2gSub").textContent = `${(d.aps_2g||[]).length} APs`;
+  document.getElementById("spec5gSub").textContent = `${(d.aps_5g||[]).length} APs`;
 
   // 1) 2.4 GHz Overlapping RF Lobes (Channels 1..13)
   const svg2 = document.getElementById("svgSpec2g");
-  const W = 640, H = 145, padL = 26, padR = 16, padT = 18, padB = 24;
+  const W = 640, H = 148, padL = 26, padR = 16, padT = 22, padB = 24;
   const plotW = W - padL - padR, plotH = H - padT - padB;
   const xFor2g = ch => padL + ((ch - 1) / 12) * plotW;
   const baseY = padT + plotH;
 
   let lobes2 = "";
+  let yourLabel2 = "";
   const palette = ["#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#06B6D4", "#64748B"];
-  (d.aps_2g || []).forEach((ap, idx) => {
+  // Draw neighbors first, then your connected AP on top
+  const sorted2g = [...(d.aps_2g || [])].sort((a, b) => (a.in_use ? 1 : 0) - (b.in_use ? 1 : 0));
+  sorted2g.forEach((ap, idx) => {
     const cx = xFor2g(ap.chan);
     const halfW = (2.0 / 12) * plotW;
-    const h = Math.max(12, (ap.signal / 100) * (plotH - 6));
+    const h = Math.max(12, (ap.signal / 100) * (plotH - 8));
     const x1 = Math.max(padL - 8, cx - halfW);
     const x2 = Math.min(W - padR + 8, cx + halfW);
     const peakY = baseY - h;
     const col = ap.in_use ? "#4158D0" : palette[idx % palette.length];
-    const fillOp = ap.in_use ? 0.24 : 0.11;
+    const fillOp = ap.in_use ? 0.28 : 0.11;
     const path = `M${x1.toFixed(1)},${baseY} Q${cx.toFixed(1)},${(peakY - h * 0.65).toFixed(1)} ${x2.toFixed(1)},${baseY}`;
     lobes2 += `<path d="${path} Z" fill="${col}" fill-opacity="${fillOp}"/>`;
-    lobes2 += `<path d="${path}" fill="none" stroke="${col}" stroke-width="${ap.in_use ? 2.1 : 1.35}" stroke-opacity="${ap.in_use ? 1 : 0.78}"><title>${ap.ssid} · Ch ${ap.chan} · ${ap.signal}%</title></path>`;
+    lobes2 += `<path d="${path}" fill="none" stroke="${col}" stroke-width="${ap.in_use ? 2.4 : 1.3}" stroke-opacity="${ap.in_use ? 1 : 0.72}"><title>${ap.ssid} · Ch ${ap.chan} · ${ap.signal}%</title></path>`;
+    if (ap.in_use) {
+      yourLabel2 = `<text x="${cx.toFixed(1)}" y="${Math.max(11, peakY - 4).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#4158D0">● ${ap.ssid} (Ch ${ap.chan})</text>`;
+    }
   });
 
   // Best 2.4 GHz channel vertical marker
@@ -1653,8 +1694,10 @@ function renderChannels() {
   for (let ch = 1; ch <= 13; ch++) {
     const x = xFor2g(ch);
     const isBest = ch === d.best_2g;
+    const isYours = curIs2g && ch === d.current_chan;
     const isMain = ch === 1 || ch === 6 || ch === 11;
-    xTicks2 += `<text x="${x.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="${isBest ? 10 : 9.5}" font-weight="${isBest || isMain ? 800 : 500}" fill="${isBest ? '#15803D' : (isMain ? '#181D31' : '#9AA3B5')}">${ch}</text>`;
+    const fill = isYours ? "#4158D0" : (isBest ? "#15803D" : (isMain ? "#181D31" : "#9AA3B5"));
+    xTicks2 += `<text x="${x.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="${isBest || isYours ? 10 : 9.5}" font-weight="${isBest || isYours || isMain ? 800 : 500}" fill="${fill}">${ch}</text>`;
   }
 
   svg2.innerHTML = `
@@ -1666,7 +1709,8 @@ function renderChannels() {
     <text x="8" y="${baseY+3}" font-size="8.5" fill="#A0A8BA">0%</text>
     ${lobes2}
     <line x1="${bx2.toFixed(1)}" y1="${padT - 2}" x2="${bx2.toFixed(1)}" y2="${baseY}" stroke="#22C55E" stroke-width="1.6" stroke-dasharray="4 3"/>
-    <text x="${bx2.toFixed(1)}" y="${padT - 5}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#15803D">★ Ch ${d.best_2g}</text>
+    <text x="${bx2.toFixed(1)}" y="${padT - 7}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#15803D">★ Ch ${d.best_2g}</text>
+    ${yourLabel2}
     ${xTicks2}
   `;
 
@@ -1675,23 +1719,27 @@ function renderChannels() {
   const scores5 = d.scores_5g || [];
   const maxI5 = Math.max(100, ...scores5.map(s => s.interference));
   const barSlot = scores5.length ? plotW / scores5.length : plotW;
-  const barW = Math.min(34, barSlot * 0.52);
+  const barW = Math.min(36, barSlot * 0.54);
 
   let bars5 = "";
   scores5.forEach((s, i) => {
     const cx = padL + i * barSlot + barSlot / 2;
     const isBest = s.chan === d.best_5g;
-    const isConnected = (d.aps_5g || []).some(a => a.in_use && a.chan === s.chan);
-    const h = s.interference > 0 ? Math.max(8, (s.interference / maxI5) * (plotH - 12)) : 4;
+    const isConnected = curIs5g && d.current_chan === s.chan;
+    const h = s.interference > 0 ? Math.max(10, (s.interference / maxI5) * (plotH - 16)) : (isConnected ? 22 : 5);
     const y = baseY - h;
-    const col = isBest ? "#22C55E" : (isConnected ? "#4158D0" : (s.status === "congested" ? "#EF4444" : (s.status === "moderate" ? "#F59E0B" : "#94A3B8")));
-    bars5 += `<rect x="${(cx - barW/2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="6" fill="${col}" fill-opacity="${s.interference > 0 ? 0.85 : 0.25}"><title>Ch ${s.chan} · ${s.ap_count} APs · Interferência ${s.interference}</title></rect>`;
-    if (s.ap_count > 0) {
-      bars5 += `<text x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#64748B">${s.ap_count} AP</text>`;
+    const col = isConnected ? "#4158D0" : (isBest ? "#22C55E" : (s.status === "congested" ? "#EF4444" : (s.status === "moderate" ? "#F59E0B" : "#94A3B8")));
+    bars5 += `<rect x="${(cx - barW/2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="6" fill="${col}" fill-opacity="${isConnected || s.interference > 0 ? 0.88 : 0.25}"><title>Ch ${s.chan} · ${s.ap_count} ${lang==="en"?"neighbors":"vizinhos"} · ${lang==="en"?"Interference":"Interferência"} ${s.interference}</title></rect>`;
+    if (isConnected) {
+      const tag = isBest ? `● ${lang==="en"?"You":"Você"} ★` : `● ${lang==="en"?"You":"Você"}`;
+      bars5 += `<text x="${cx.toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#4158D0">${tag}</text>`;
     } else if (isBest) {
       bars5 += `<text x="${cx.toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#15803D">★ ${t("stFree")}</text>`;
+    } else if (s.ap_count > 0) {
+      bars5 += `<text x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#64748B">${s.ap_count} AP</text>`;
     }
-    bars5 += `<text x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="${isBest ? 10 : 9.5}" font-weight="${isBest || isConnected ? 800 : 600}" fill="${isBest ? '#15803D' : (isConnected ? '#4158D0' : '#64748B')}">${s.chan}</text>`;
+    const tickCol = isConnected ? "#4158D0" : (isBest ? "#15803D" : "#64748B");
+    bars5 += `<text x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="${isBest || isConnected ? 10 : 9.5}" font-weight="${isBest || isConnected ? 800 : 600}" fill="${tickCol}">${s.chan}</text>`;
   });
 
   svg5.innerHTML = `

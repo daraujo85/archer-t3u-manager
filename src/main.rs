@@ -216,6 +216,9 @@ struct ChannelAnalysis {
     best_5g: u32,
     best_2g_score: u32,
     best_5g_score: u32,
+    current_ssid: String,
+    current_band: String,
+    current_chan: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -930,6 +933,9 @@ async fn api_channels(Query(q): Query<NetworksQuery>) -> impl IntoResponse {
         best_5g: 36,
         best_2g_score: 0,
         best_5g_score: 0,
+        current_ssid: String::new(),
+        current_band: String::new(),
+        current_chan: None,
     };
     if !is_vm_running().await || !is_port_open(2222).await {
         return Json(empty);
@@ -992,13 +998,21 @@ print(json.dumps(aps))
         .cloned()
         .collect();
 
-    // Score 2.4 GHz channels 1..=13 with 20MHz adjacent-channel overlap weighting
+    let current_ap = all_aps.iter().find(|a| a.in_use);
+    let current_ssid = current_ap.map(|a| a.ssid.clone()).unwrap_or_default();
+    let current_band = current_ap.map(|a| a.band.clone()).unwrap_or_default();
+    let current_chan = current_ap.map(|a| a.chan);
+
+    // Score 2.4 GHz channels 1..=13 using NEIGHBOR APs only (excluding your own connected AP)
     let mut scores_2g = Vec::new();
     for ch in 1u32..=13 {
         let mut load: f64 = 0.0;
         let mut ap_count = 0usize;
         let mut peak = 0u8;
         for ap in &aps_2g {
+            if ap.in_use {
+                continue;
+            }
             let dist = (ap.chan as i32 - ch as i32).abs();
             if dist == 0 {
                 ap_count += 1;
@@ -1006,7 +1020,6 @@ print(json.dumps(aps))
             }
             if dist < 5 {
                 let weight = 1.0 - (dist as f64) / 5.0;
-                // Exclude our own connected AP slightly less? Keep all RF energy accurately
                 load += (ap.signal as f64) * weight;
             }
         }
@@ -1029,7 +1042,7 @@ print(json.dumps(aps))
         });
     }
 
-    // Recommend best non-overlapping 2.4 GHz channel among 1, 6, 11
+    // Recommend best non-overlapping 2.4 GHz channel among 1, 6, 11 (prefer current on tie)
     let (best_2g, best_2g_score) = [1u32, 6, 11]
         .iter()
         .map(|&ch| {
@@ -1038,12 +1051,18 @@ print(json.dumps(aps))
                 .find(|s| s.chan == ch)
                 .map(|s| s.interference)
                 .unwrap_or(0);
-            (ch, sc)
+            let not_current = if current_band == "2.4 GHz" && current_chan == Some(ch) {
+                0u8
+            } else {
+                1u8
+            };
+            (ch, sc, not_current)
         })
-        .min_by_key(|&(_, sc)| sc)
+        .min_by_key(|&(_, sc, nc)| (sc, nc))
+        .map(|(ch, sc, _)| (ch, sc))
         .unwrap_or((1, 0));
 
-    // Score standard non-DFS 5 GHz channels (UNII-1 + UNII-3)
+    // Score standard non-DFS 5 GHz channels (UNII-1 + UNII-3) using NEIGHBOR APs only
     let chans_5g: [u32; 9] = [36, 40, 44, 48, 149, 153, 157, 161, 165];
     let mut scores_5g = Vec::new();
     for &ch in &chans_5g {
@@ -1051,6 +1070,9 @@ print(json.dumps(aps))
         let mut ap_count = 0usize;
         let mut peak = 0u8;
         for ap in &aps_5g {
+            if ap.in_use {
+                continue;
+            }
             if ap.chan == ch {
                 ap_count += 1;
                 peak = peak.max(ap.signal);
@@ -1083,9 +1105,17 @@ print(json.dumps(aps))
         });
     }
 
+    // Prefer current channel on tie (no unnecessary channel change!)
     let (best_5g, best_5g_score) = scores_5g
         .iter()
-        .min_by_key(|s| (s.interference, s.ap_count))
+        .min_by_key(|s| {
+            let not_current = if current_band == "5 GHz" && current_chan == Some(s.chan) {
+                0u8
+            } else {
+                1u8
+            };
+            (s.interference, s.ap_count, not_current)
+        })
         .map(|s| (s.chan, s.interference))
         .unwrap_or((36, 0));
 
@@ -1098,6 +1128,9 @@ print(json.dumps(aps))
         best_5g,
         best_2g_score,
         best_5g_score,
+        current_ssid,
+        current_band,
+        current_chan,
     })
 }
 
