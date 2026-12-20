@@ -2146,7 +2146,10 @@ function renderNetworks() {
     el.innerHTML = `<div style="padding:28px 20px;color:var(--muted);font-size:13px;">${t("vmStoppedMsg")}</div>`;
     return;
   }
-  const list = allNetworks.filter(n => (n.band === "5 GHz" && show5g) || (n.band === "2.4 GHz" && show2g));
+  const list = allNetworks
+    .filter(n => (n.band === "5 GHz" && show5g) || (n.band === "2.4 GHz" && show2g))
+    .slice()
+    .sort((a, b) => (b.signal - a.signal) || ((b.in_use ? 1 : 0) - (a.in_use ? 1 : 0)));
   if (!list.length) {
     el.innerHTML = `<div style="padding:28px 20px;color:var(--muted);font-size:13px;">${t("noNetsMsg")}</div>`;
     return;

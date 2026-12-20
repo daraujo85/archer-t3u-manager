@@ -629,7 +629,7 @@ for line in out.splitlines():
     entry = {{"in_use": in_use, "ssid": ssid, "bssid": bssid, "chan": chan, "band": band, "rate": rate, "signal": signal, "security": sec, "saved": ssid in saved_set}}
     if key not in seen or in_use or signal > seen[key]["signal"]:
         seen[key] = entry
-print(json.dumps(sorted(seen.values(), key=lambda x: (not x["in_use"], -x["signal"]))))
+print(json.dumps(sorted(seen.values(), key=lambda x: (-x["signal"], not x["in_use"], x["ssid"].lower()))))
 '"#
     );
 
@@ -791,7 +791,10 @@ if p.returncode == 0:
     subprocess.run(["sudo", "nmcli", "device", "reapply", iface], capture_output=True)
     print(json.dumps({{"ok": True, "message": p.stdout.strip() or f"Conectado em {{ssid}}"}}))
 else:
-    print(json.dumps({{"ok": False, "message": p.stderr.strip() or p.stdout.strip() or "Falha ao conectar"}}))
+    err_msg = p.stderr.strip() or p.stdout.strip() or "Falha ao conectar"
+    if not has_saved or "Secrets were required" in err_msg:
+        subprocess.run(["sudo", "nmcli", "connection", "delete", "id", ssid], capture_output=True)
+    print(json.dumps({{"ok": False, "message": err_msg}}))
 '"#
     );
 
