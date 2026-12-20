@@ -118,6 +118,7 @@ struct SystemState {
     state: String,
     connected_ssid: String,
     ip: String,
+    gateway: String,
     signal_dbm: Option<i32>,
     signal_pct: Option<u8>,
     ping_ms: Option<f64>,
@@ -289,6 +290,7 @@ async fn api_state() -> impl IntoResponse {
         },
         connected_ssid: String::new(),
         ip: String::new(),
+        gateway: String::new(),
         signal_dbm: None,
         signal_pct: None,
         ping_ms: None,
@@ -374,6 +376,7 @@ for line in run(["nmcli", "-t", "-f", "DEVICE,TYPE", "device"]).splitlines():
 state = "disconnected"
 conn = ""
 ip = ""
+gw = ""
 sig_dbm = None
 freq = None
 tx = ""
@@ -400,7 +403,7 @@ rm = _re.search(r"country ([A-Z0-9]{2}):", reg_out)
 if rm:
     reg_country = rm.group(1)
 if iface:
-    for line in run(["nmcli", "-t", "-f", "GENERAL.STATE,GENERAL.CONNECTION,IP4.ADDRESS", "device", "show", iface]).splitlines():
+    for line in run(["nmcli", "-t", "-f", "GENERAL.STATE,GENERAL.CONNECTION,IP4.ADDRESS,IP4.GATEWAY", "device", "show", iface]).splitlines():
         if line.startswith("GENERAL.STATE:"):
             state = line.split(":", 1)[1].strip()
         elif line.startswith("GENERAL.CONNECTION:"):
@@ -408,6 +411,9 @@ if iface:
             conn = "" if c == "--" else c
         elif line.startswith("IP4.ADDRESS"):
             ip = line.split(":", 1)[1].strip().split("/")[0]
+        elif line.startswith("IP4.GATEWAY"):
+            g = line.split(":", 1)[1].strip()
+            gw = "" if g == "--" else g
     info_out = run(["/usr/sbin/iw", "dev", iface, "info"])
     for line in info_out.splitlines():
         s = line.strip()
@@ -492,6 +498,7 @@ print(json.dumps({
     "state": state,
     "conn": conn,
     "ip": ip,
+    "gw": gw,
     "sig_dbm": sig_dbm,
     "ping_ms": ping_ms,
     "freq": freq,
@@ -528,6 +535,7 @@ print(json.dumps({
             st.state = v["state"].as_str().unwrap_or("ready").to_string();
             st.connected_ssid = v["conn"].as_str().unwrap_or("").to_string();
             st.ip = v["ip"].as_str().unwrap_or("").to_string();
+            st.gateway = v["gw"].as_str().unwrap_or("").to_string();
             st.signal_dbm = v["sig_dbm"].as_i64().map(|x| x as i32);
             if let Some(dbm) = st.signal_dbm {
                 let pct = ((dbm + 90).clamp(0, 60) * 100 / 60) as u8;

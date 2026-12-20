@@ -414,6 +414,13 @@
   .kpi-meta { font-size: 11px; color: var(--muted); line-height: 1.45; min-width: 0; }
   .kpi-meta div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kpi-meta b { color: var(--ink); font-weight: 700; }
+  .gw-link {
+    color: var(--royal-1);
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .gw-link:hover { text-decoration: underline; }
   .kpi-mini-group { display: flex; gap: 8px; flex-shrink: 0; }
   .kpi-mini {
     width: 46px;
@@ -1028,6 +1035,7 @@
                 <div class="kpi-meta">
                   <div><span data-i18n="netLabel">Rede</span>: <b id="kpiSsid">—</b></div>
                   <div>IP: <b id="kpiIp">—</b> · <span id="kpiDbm">—</span></div>
+                  <div id="kpiGwRow" style="display:none;">Router: <a id="kpiGwLink" class="gw-link" href="#" onclick="openGateway(event)">—</a></div>
                 </div>
               </div>
               <div class="kpi-mini-group">
@@ -1601,6 +1609,17 @@ function toast(msg, ms=3200) {
   window._t = setTimeout(() => el.style.display = "none", ms);
 }
 
+function openGateway(ev) {
+  ev.preventDefault();
+  if (!currentState || !currentState.gateway) return;
+  const url = `http://${currentState.gateway}`;
+  try {
+    window.webkit.messageHandlers.win.postMessage("openUrl:" + url);
+  } catch(_) {
+    window.open(url, "_blank");
+  }
+}
+
 function copyProxy() {
   if (navigator.clipboard) navigator.clipboard.writeText("127.0.0.1:1080").catch(() => {});
   toast(t("copiedProxy"));
@@ -2011,6 +2030,15 @@ function renderState(s) {
   document.getElementById("kpiSsid").textContent = s.connected_ssid || t("disconnected");
   document.getElementById("kpiIp").textContent = s.ip || "—";
   document.getElementById("kpiDbm").textContent = s.signal_dbm != null ? `${s.signal_dbm} dBm` : (s.usb_on_mac ? t("usbOnMac") : t("noUsb"));
+  const gwRow = document.getElementById("kpiGwRow");
+  const gwLink = document.getElementById("kpiGwLink");
+  if (s.gateway) {
+    gwRow.style.display = "block";
+    gwLink.textContent = `${s.gateway} ↗`;
+    gwLink.title = `http://${s.gateway}`;
+  } else {
+    gwRow.style.display = "none";
+  }
   document.getElementById("cnt5g").textContent = s.networks_5g;
   document.getElementById("cnt2g").textContent = s.networks_2g;
 

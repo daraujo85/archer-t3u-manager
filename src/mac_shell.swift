@@ -267,7 +267,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMe
             case "zoom":
                 self.window.zoom(nil)
             default:
-                break
+                if action.hasPrefix("openUrl:") {
+                    let raw = String(action.dropFirst("openUrl:".count))
+                    if let u = URL(string: raw) {
+                        NSWorkspace.shared.open(u)
+                    }
+                }
             }
         }
     }
