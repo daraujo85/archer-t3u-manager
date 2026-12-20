@@ -82,6 +82,13 @@ write_files:
     content: |
       [connection]
       wifi.powersave = 2
+  - path: /etc/NetworkManager/conf.d/wifi-no-rand-mac.conf
+    content: |
+      [device]
+      wifi.scan-rand-mac-address=no
+
+      [connection]
+      wifi.cloned-mac-address=preserve
   - path: /etc/udev/rules.d/50-rtw88-no-autosuspend.rules
     content: |
       ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="2357", ATTR{idProduct}=="0138", ATTR{power/control}="on", ATTR{power/autosuspend}="-1"
