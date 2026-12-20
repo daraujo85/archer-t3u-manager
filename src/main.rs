@@ -549,12 +549,18 @@ if iface:
             try: ping_ms = round(float(pm.group(1)), 1)
             except Exception: pass
     seen5, seen2 = set(), set()
-    for line in run(["nmcli", "-t", "-f", "SSID,CHAN", "device", "wifi", "list", "ifname", iface]).splitlines():
-        p = line.split(":")
-        if len(p) >= 2 and p[0].strip():
-            ch = p[-1].strip()
-            if ch.isdigit() and int(ch) > 14: seen5.add(p[0].strip())
-            else: seen2.add(p[0].strip())
+    for line in run(["nmcli", "-t", "-f", "IN-USE,SSID,CHAN,FREQ", "device", "wifi", "list", "ifname", iface]).splitlines():
+        p = _re.split(r"(?<!\\):", line)
+        if len(p) >= 4 and p[1].strip():
+            in_u = p[0].strip() == "*"
+            ssid_n = p[1].replace(r"\:", ":").strip()
+            ch = p[2].strip()
+            fr = p[3].strip().split()[0]
+            if ch.isdigit() and int(ch) > 14: seen5.add(ssid_n)
+            else: seen2.add(ssid_n)
+            if in_u:
+                if chan_num is None and ch.isdigit(): chan_num = int(ch)
+                if freq is None and fr.isdigit(): freq = int(fr)
     n5, n2 = len(seen5), len(seen2)
 else:
     ping_ms = None
@@ -614,8 +620,15 @@ print(json.dumps({
             }
             st.ping_ms = v["ping_ms"].as_f64();
             st.freq_mhz = v["freq"].as_u64().map(|x| x as u32);
+            st.channel = v["chan"].as_u64().map(|x| x as u32);
             if let Some(f) = st.freq_mhz {
                 st.band = if f >= 5000 {
+                    "5 GHz".to_string()
+                } else {
+                    "2.4 GHz".to_string()
+                };
+            } else if let Some(ch) = st.channel {
+                st.band = if ch > 14 {
                     "5 GHz".to_string()
                 } else {
                     "2.4 GHz".to_string()
@@ -624,7 +637,6 @@ print(json.dumps({
             st.tx_bitrate = v["tx"].as_str().unwrap_or("").to_string();
             st.rx_bitrate = v["rx"].as_str().unwrap_or("").to_string();
             st.tx_power_dbm = v["tx_power"].as_f64();
-            st.channel = v["chan"].as_u64().map(|x| x as u32);
             st.width_mhz = v["width"].as_u64().map(|x| x as u32);
             st.reg_country = v["reg"].as_str().unwrap_or("").to_string();
             st.mimo_signal = v["mimo"].as_str().unwrap_or("").to_string();
@@ -778,26 +790,75 @@ async fn api_vm_start() -> impl IntoResponse {
     )
 }
 
+async fn detach_t3u_from_qemu() {
+    let sock = vm_bundle_dir().join("Data/monitor.sock");
+    if !sock.exists() {
+        return;
+    }
+    let sock_str = sock.to_string_lossy().to_string();
+    let py = r#"
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(1.5)
+s.connect(sys.argv[1])
+try: s.recv(4096)
+except Exception: pass
+s.sendall(b"device_del t3u\n")
+time.sleep(1.2)
+try: s.recv(4096)
+except Exception: pass
+s.close()
+"#;
+    let _ = run_cmd("python3", &["-c", py, &sock_str], 5).await;
+}
+
 async fn api_vm_stop() -> impl IntoResponse {
     if !is_vm_running().await {
         return (
             StatusCode::OK,
             Json(ActionResult {
                 ok: true,
-                message: "VM já está parada.".to_string(),
+                message: "VM já está parada. Seguro para desplugar o USB.".to_string(),
             }),
         );
     }
-    let _ = ssh_vm("sudo poweroff", 3).await;
-    tokio::time::sleep(Duration::from_secs(2)).await;
+    detach_t3u_from_qemu().await;
+    let _ = ssh_vm("sudo poweroff", 4).await;
+    for _ in 0..20 {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        if !is_vm_running().await {
+            break;
+        }
+    }
     if is_vm_running().await {
         let _ = run_cmd("pkill", &["-f", "qemu-system-aarch64.*WiFi-T3U"], 3).await;
+        tokio::time::sleep(Duration::from_millis(500)).await;
     }
     (
         StatusCode::OK,
         Json(ActionResult {
             ok: true,
-            message: "VM parada com sucesso.".to_string(),
+            message: "VM parada com segurança. Pode desplugar o USB.".to_string(),
+        }),
+    )
+}
+
+async fn api_usb_detach() -> impl IntoResponse {
+    if !is_vm_running().await {
+        return (
+            StatusCode::OK,
+            Json(ActionResult {
+                ok: true,
+                message: "VM já está parada. Seguro para desplugar o USB.".to_string(),
+            }),
+        );
+    }
+    detach_t3u_from_qemu().await;
+    (
+        StatusCode::OK,
+        Json(ActionResult {
+            ok: true,
+            message: "USB ejetado da VM. Seguro para desplugar o Archer T3U Plus!".to_string(),
         }),
     )
 }
@@ -1530,6 +1591,7 @@ async fn main() {
         .route("/api/vm/start", post(api_vm_start))
         .route("/api/vm/stop", post(api_vm_stop))
         .route("/api/usb/attach", post(api_usb_attach))
+        .route("/api/usb/detach", post(api_usb_detach))
         .route("/api/connect", post(api_connect))
         .route("/api/disconnect", post(api_disconnect))
         .route("/api/speedtest", post(api_speedtest));

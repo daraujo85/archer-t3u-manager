@@ -1538,6 +1538,7 @@ const I18N = {
     stopVm: "Parar VM",
     startVm: "Iniciar VM",
     attachUsb: "Anexar USB",
+    ejectUsb: "Ejetar USB",
     vmStopped: "VM Parada",
     usbNotAttached: "USB não anexado",
     readyDisc: "Pronto · Desconectado",
@@ -1563,9 +1564,10 @@ const I18N = {
     thPing: "Ping",
     toastScan: "Escaneando redes Wi-Fi...",
     toastSpeed: "Rodando teste de velocidade pelo Archer T3U Plus...",
-    toastStopVm: "Parando VM...",
+    toastStopVm: "Desanexando USB e parando VM com segurança...",
     toastStartVm: "Iniciando VM e anexando USB...",
     toastAttach: "Anexando Archer T3U Plus (2357:0138)...",
+    toastDetach: "Ejetando Archer T3U Plus com segurança...",
     toastDisc: "Desconectando Wi-Fi...",
     toastConn: "Conectando em ",
   },
@@ -1614,6 +1616,7 @@ const I18N = {
     stopVm: "Stop VM",
     startVm: "Start VM",
     attachUsb: "Attach USB",
+    ejectUsb: "Eject USB",
     vmStopped: "VM Stopped",
     usbNotAttached: "USB not attached",
     readyDisc: "Ready · Disconnected",
@@ -1639,9 +1642,10 @@ const I18N = {
     thPing: "Ping",
     toastScan: "Scanning Wi-Fi networks...",
     toastSpeed: "Running speed test via Archer T3U Plus...",
-    toastStopVm: "Stopping VM...",
+    toastStopVm: "Ejecting USB and safely stopping VM...",
     toastStartVm: "Starting VM and attaching USB...",
     toastAttach: "Attaching Archer T3U Plus (2357:0138)...",
+    toastDetach: "Safely ejecting Archer T3U Plus...",
     toastDisc: "Disconnecting Wi-Fi...",
     toastConn: "Connecting to ",
   }
@@ -2027,16 +2031,25 @@ function renderHistory() {
         </tr>
       </thead>
       <tbody>
-        ${speedHistory.map(h => `
+        ${speedHistory.map(h => {
+          const is5 = h.band === "5 GHz";
+          const is24 = h.band === "2.4 GHz";
+          const bandBadge = is5
+            ? `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;background:#EEF2FF;color:#4158D0;margin-left:5px;">5 GHz</span>`
+            : is24
+            ? `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;background:#FEF3C7;color:#B45309;margin-left:5px;">2.4 GHz</span>`
+            : (h.band ? `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;background:#F3F4F6;color:var(--muted);margin-left:5px;">${h.band}</span>` : "");
+          return `
           <tr>
             <td style="color:var(--muted);font-family:ui-monospace,Menlo,monospace;font-size:11.5px;">${h.date ? h.date + " " : ""}${h.time}</td>
-            <td><b>${h.ssid || "—"}</b> <span style="font-size:10.5px;color:var(--muted)">${h.band || ""}</span></td>
+            <td><b>${h.ssid || "—"}</b>${bandBadge}</td>
             <td>${h.dbm != null ? h.dbm + " dBm" : "—"}</td>
             <td><b>${h.dl}</b> Mbps</td>
             <td><b>${h.ul}</b> Mbps</td>
             <td><b>${h.ping}</b> ms</td>
           </tr>
-        `).join("")}
+        `;
+        }).join("")}
       </tbody>
     </table>
   `;
@@ -2055,6 +2068,13 @@ function renderState(s) {
     btn.className = "pill-btn pill-start";
     dot.className = "dot dot-off";
     txt.textContent = t("startVm");
+  }
+
+  const usbBtn = document.getElementById("usbBtn");
+  if (usbBtn) {
+    const canEject = Boolean(s.vm_running && s.usb_in_vm);
+    usbBtn.textContent = canEject ? t("ejectUsb") : t("attachUsb");
+    usbBtn.disabled = !s.vm_running;
   }
 
   document.getElementById("socksDot").className = "dot " + (s.socks_ready ? "dot-on" : "dot-off");
@@ -2297,15 +2317,17 @@ async function toggleVm() {
 }
 
 async function attachUsb() {
-  toast(t("toastAttach"));
-  const r = await fetch("/api/usb/attach", {method: "POST"});
+  const eject = Boolean(currentState && currentState.vm_running && currentState.usb_in_vm);
+  toast(eject ? t("toastDetach") : t("toastAttach"), 8000);
+  const r = await fetch(eject ? "/api/usb/detach" : "/api/usb/attach", {method: "POST"});
   const j = await r.json();
-  toast(j.message, 4000);
+  toast(j.message, 5000);
   refreshAll(false);
 }
 
 async function runSpeedtest() {
   const btn = document.getElementById("speedBtn");
+  const snap = currentState ? {...currentState} : null;
   btn.disabled = true;
   btn.textContent = t("testingBtn");
   toast(t("toastSpeed"), 25000);
@@ -2324,9 +2346,9 @@ async function runSpeedtest() {
         date: ddmm,
         time: hhmm,
         ip: j.external_ip || "",
-        ssid: currentState ? currentState.connected_ssid : "",
-        band: currentState ? currentState.band : "",
-        dbm: currentState ? currentState.signal_dbm : null,
+        ssid: (currentState && currentState.connected_ssid) || (snap && snap.connected_ssid) || "",
+        band: (currentState && currentState.band) || (snap && snap.band) || "",
+        dbm: (currentState && currentState.signal_dbm != null) ? currentState.signal_dbm : (snap ? snap.signal_dbm : null),
         dl: j.download_mbps.toFixed(1),
         ul: j.upload_mbps.toFixed(1),
         ping: j.ping_ms.toFixed(1),
