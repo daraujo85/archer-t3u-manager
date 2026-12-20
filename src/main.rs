@@ -260,6 +260,10 @@ struct ChannelAnalysis {
 struct ConnectReq {
     ssid: String,
     password: Option<String>,
+    #[serde(default)]
+    bssid: Option<String>,
+    #[serde(default)]
+    band: Option<String>,
 }
 
 async fn index() -> Html<&'static str> {
@@ -676,6 +680,14 @@ for line in run(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"]).splitl
     p = line.split(":")
     if len(p) >= 2 and "wireless" in p[-1]:
         saved_set.add(":".join(p[:-1]).strip())
+def parse_rate(r):
+    m = re.search(r"(\d+(?:[.,]\d+)?)", r or "")
+    if not m: return 0.0
+    val = float(m.group(1).replace(",", "."))
+    rl = (r or "").lower()
+    if "gbit" in rl or "gb/s" in rl: return val * 1000.0
+    if "kbit" in rl or "kb/s" in rl: return val / 1000.0
+    return val
 out = run(["nmcli", "-t", "-f", "IN-USE,SSID,BSSID,CHAN,FREQ,RATE,SIGNAL,SECURITY", "device", "wifi", "list", "ifname", iface])
 seen = {{}}
 for line in out.splitlines():
@@ -694,9 +706,9 @@ for line in out.splitlines():
     band = "5 GHz" if (freq.startswith("5") or (chan.isdigit() and int(chan) > 14)) else "2.4 GHz"
     key = (ssid, band)
     entry = {{"in_use": in_use, "ssid": ssid, "bssid": bssid, "chan": chan, "band": band, "rate": rate, "signal": signal, "security": sec, "saved": ssid in saved_set}}
-    if key not in seen or in_use or signal > seen[key]["signal"]:
+    if key not in seen or in_use or (not seen[key]["in_use"] and (signal, parse_rate(rate)) > (seen[key]["signal"], parse_rate(seen[key]["rate"]))):
         seen[key] = entry
-print(json.dumps(sorted(seen.values(), key=lambda x: (-x["signal"], not x["in_use"], x["ssid"].lower()))))
+print(json.dumps(sorted(seen.values(), key=lambda x: (-x["signal"], -parse_rate(x["rate"]), not x["in_use"], x["ssid"].lower()))))
 '"#
     );
 
@@ -823,11 +835,18 @@ async fn api_connect(Json(req): Json<ConnectReq>) -> impl IntoResponse {
     let ssid_json = serde_json::to_string(&req.ssid).unwrap_or_else(|_| "\"\"".to_string());
     let pass_json = serde_json::to_string(&req.password.unwrap_or_default())
         .unwrap_or_else(|_| "\"\"".to_string());
+    let bssid_json = serde_json::to_string(&req.bssid.unwrap_or_default())
+        .unwrap_or_else(|_| "\"\"".to_string());
+    let band_json = serde_json::to_string(&req.band.unwrap_or_default())
+        .unwrap_or_else(|_| "\"\"".to_string());
     let script = format!(
         r#"python3 -c '
 import json, subprocess
 ssid = {ssid_json}
 password = {pass_json}
+bssid = {bssid_json}.strip()
+band = {band_json}.strip()
+nm_band = "a" if band == "5 GHz" else ("bg" if band == "2.4 GHz" else "")
 iface = None
 out = subprocess.check_output(["nmcli", "-t", "-f", "DEVICE,TYPE", "device"], text=True)
 for line in out.splitlines():
@@ -843,18 +862,27 @@ if not iface:
 has_saved = subprocess.run(["sudo", "nmcli", "connection", "show", ssid], capture_output=True).returncode == 0
 
 if not password and has_saved:
-    # 1-click reconnect using existing saved NetworkManager profile
+    # 1-click reconnect using existing saved NetworkManager profile, locked to selected band/BSSID
+    mod_cmd = ["sudo", "nmcli", "connection", "modify", ssid, "802-11-wireless.band", nm_band, "802-11-wireless.bssid", bssid]
+    subprocess.run(mod_cmd, capture_output=True)
     p = subprocess.run(["sudo", "nmcli", "connection", "up", "id", ssid, "ifname", iface], capture_output=True, text=True, timeout=30)
 else:
     if has_saved and password:
         # User supplied a new password — replace stale/incomplete profile cleanly
         subprocess.run(["sudo", "nmcli", "connection", "delete", "id", ssid], capture_output=True)
     cmd = ["sudo", "nmcli", "device", "wifi", "connect", ssid, "ifname", iface]
+    if bssid:
+        cmd += ["bssid", bssid]
     if password:
         cmd += ["password", password]
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
 if p.returncode == 0:
-    subprocess.run(["sudo", "nmcli", "connection", "modify", ssid, "ipv4.route-metric", "100"], capture_output=True)
+    mod_cmd = ["sudo", "nmcli", "connection", "modify", ssid, "ipv4.route-metric", "100"]
+    if nm_band:
+        mod_cmd += ["802-11-wireless.band", nm_band]
+    if bssid:
+        mod_cmd += ["802-11-wireless.bssid", bssid]
+    subprocess.run(mod_cmd, capture_output=True)
     subprocess.run(["sudo", "nmcli", "device", "reapply", iface], capture_output=True)
     print(json.dumps({{"ok": True, "message": p.stdout.strip() or f"Conectado em {{ssid}}"}}))
 else:
@@ -936,7 +964,7 @@ async fn api_speedtest() -> impl IntoResponse {
         });
     }
 
-    // 1. Real ICMP Ping (to 1.1.1.1 via Wi-Fi interface) + External IP
+    // 1. Real ICMP Ping (to 1.1.1.1 via Wi-Fi interface) + Fast.com Speedtest (via SOCKS5 proxy)
     let ping_script = r#"python3 -c '
 import re, subprocess
 iface = None
@@ -954,20 +982,77 @@ m = re.search(r"rtt min/avg/max/mdev = [\d.]+/([\d.]+)/", p.stdout)
 print(m.group(1) if m else "0")
 '"#;
 
-    let (ping_out, ip_res) = tokio::join!(
+    let fast_script = r#"
+import concurrent.futures, json, os, re, subprocess, tempfile, time
+
+PROXY = ["--socks5-hostname", "127.0.0.1:1080"]
+
+def curl_get(url, max_time=10):
+    p = subprocess.run(["curl", "-fsS", "-A", "Mozilla/5.0", "--max-time", str(max_time), *PROXY, url], capture_output=True)
+    return p.stdout.decode("utf-8", "replace") if p.returncode == 0 else ""
+
+def get_fast_data():
+    tok = "YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm"
+    raw = curl_get(f"https://api.fast.com/netflix/speedtest/v2?https=true&token={tok}&urlCount=5", 10)
+    if not raw:
+        html = curl_get("https://fast.com", 10)
+        m = re.search(r"app-[a-zA-Z0-9]+\.js", html)
+        if m:
+            js = curl_get("https://fast.com/" + m.group(0), 10)
+            mt = re.search(r'token:"([^"]+)"', js)
+            if mt:
+                tok = mt.group(1)
+                raw = curl_get(f"https://api.fast.com/netflix/speedtest/v2?https=true&token={tok}&urlCount=5", 10)
+    try:
+        return json.loads(raw) if raw else None
+    except Exception:
+        return None
+
+data = get_fast_data()
+if not data or not data.get("targets"):
+    print(json.dumps({"ok": False}))
+    raise SystemExit
+
+ip = (data.get("client") or {}).get("ip", "")
+targets = [t["url"] for t in data["targets"][:3] if t.get("url")]
+
+def dl_worker(u):
+    dl_url = u.replace("/speedtest?", "/speedtest/range/0-15728640?")
+    p = subprocess.run(["curl", "-s", "-A", "Mozilla/5.0", "-o", "/dev/null", "--max-time", "10", *PROXY, "-w", "%{size_download}", dl_url], capture_output=True)
+    try: return int(float(p.stdout.decode("utf-8", "replace").strip()))
+    except Exception: return 0
+
+t0 = time.monotonic()
+with concurrent.futures.ThreadPoolExecutor(max_workers=len(targets)) as ex:
+    dl_bytes = sum(ex.map(dl_worker, targets))
+dl_elapsed = max(time.monotonic() - t0, 0.1)
+dl_mbps = round((dl_bytes * 8.0 / dl_elapsed) / 1_000_000.0, 2)
+
+fd, tmp = tempfile.mkstemp(prefix="fast_ul_")
+try:
+    with os.fdopen(fd, "wb") as f:
+        f.write(b"\x00" * (5 * 1024 * 1024))
+    def ul_worker(u):
+        ul_url = u.replace("/speedtest?", "/speedtest/range/0-0?")
+        p = subprocess.run(["curl", "-s", "-A", "Mozilla/5.0", "-o", "/dev/null", "--max-time", "10", *PROXY, "-X", "POST", "--data-binary", f"@{tmp}", "-w", "%{size_upload}", ul_url], capture_output=True)
+        try: return int(float(p.stdout.decode("utf-8", "replace").strip()))
+        except Exception: return 0
+    t0 = time.monotonic()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(targets)) as ex:
+        ul_bytes = sum(ex.map(ul_worker, targets))
+    ul_elapsed = max(time.monotonic() - t0, 0.1)
+    ul_mbps = round((ul_bytes * 8.0 / ul_elapsed) / 1_000_000.0, 2)
+finally:
+    try: os.unlink(tmp)
+    except Exception: pass
+
+print(json.dumps({"ok": True, "ip": ip, "dl": dl_mbps, "ul": ul_mbps}))
+"#;
+
+    let fast_args = ["-c", fast_script];
+    let (ping_out, fast_res) = tokio::join!(
         ssh_vm(ping_script, 8),
-        run_cmd(
-            "curl",
-            &[
-                "-fsS",
-                "--max-time",
-                "10",
-                "--socks5-hostname",
-                "127.0.0.1:1080",
-                "https://ifconfig.me",
-            ],
-            12,
-        )
+        run_cmd("python3", &fast_args, 45)
     );
 
     let ping_ms: f64 = ping_out
@@ -976,66 +1061,25 @@ print(m.group(1) if m else "0")
         .map(|v| (v * 10.0).round() / 10.0)
         .unwrap_or(0.0);
 
-    let external_ip = match ip_res {
-        Ok(out) => out.trim().to_string(),
-        Err(_) => {
-            return Json(SpeedtestResult {
-                ok: false,
-                download_mbps: 0.0,
-                upload_mbps: 0.0,
-                ping_ms,
-                external_ip: String::new(),
-                message: "Sem acesso à internet pela antena USB. Conecte em uma rede Wi-Fi primeiro."
-                    .to_string(),
-            });
-        }
+    let parsed = fast_res
+        .ok()
+        .and_then(|out| serde_json::from_str::<serde_json::Value>(out.trim()).ok());
+
+    let Some(v) = parsed.filter(|v| v["ok"].as_bool().unwrap_or(false)) else {
+        return Json(SpeedtestResult {
+            ok: false,
+            download_mbps: 0.0,
+            upload_mbps: 0.0,
+            ping_ms,
+            external_ip: String::new(),
+            message: "Sem acesso à internet pela antena USB (Fast.com indisponível). Conecte em uma rede Wi-Fi primeiro."
+                .to_string(),
+        });
     };
 
-    // 2. Download 10 MB
-    let dl_mbps = match run_cmd(
-        "curl",
-        &[
-            "-fsS",
-            "-A",
-            "Mozilla/5.0",
-            "-o",
-            "/dev/null",
-            "--max-time",
-            "35",
-            "--socks5-hostname",
-            "127.0.0.1:1080",
-            "-w",
-            "%{speed_download}",
-            "https://speed.cloudflare.com/__down?bytes=10000000",
-        ],
-        38,
-    )
-    .await
-    {
-        Ok(out) => {
-            let bps: f64 = out.trim().parse().unwrap_or(0.0);
-            ((bps * 8.0 / 1_000_000.0) * 100.0).round() / 100.0
-        }
-        Err(_) => 0.0,
-    };
-
-    // 3. Upload 5 MB
-    let ul_mbps = match run_cmd(
-        "bash",
-        &[
-            "-c",
-            "dd if=/dev/zero bs=1m count=5 2>/dev/null | curl -fsS -o /dev/null --max-time 35 --socks5-hostname 127.0.0.1:1080 -X POST --data-binary @- -w '%{speed_upload}' https://speed.cloudflare.com/__up",
-        ],
-        38,
-    )
-    .await
-    {
-        Ok(out) => {
-            let bps: f64 = out.trim().parse().unwrap_or(0.0);
-            ((bps * 8.0 / 1_000_000.0) * 100.0).round() / 100.0
-        }
-        Err(_) => 0.0,
-    };
+    let external_ip = v["ip"].as_str().unwrap_or("").to_string();
+    let dl_mbps = v["dl"].as_f64().unwrap_or(0.0);
+    let ul_mbps = v["ul"].as_f64().unwrap_or(0.0);
 
     Json(SpeedtestResult {
         ok: true,
@@ -1043,7 +1087,7 @@ print(m.group(1) if m else "0")
         upload_mbps: ul_mbps,
         ping_ms,
         external_ip,
-        message: "Teste concluído pelo Archer T3U Plus!".to_string(),
+        message: "Teste Fast.com concluído pelo Archer T3U Plus!".to_string(),
     })
 }
 

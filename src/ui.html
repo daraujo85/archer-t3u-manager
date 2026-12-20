@@ -2265,12 +2265,14 @@ async function submitConnect() {
   if (!modalNet) return;
   const password = document.getElementById("mPass").value;
   const ssid = modalNet.ssid;
+  const bssid = modalNet.bssid || "";
+  const band = modalNet.band || "";
   closeModal();
-  toast(t("toastConn") + ssid + "...", 8000);
+  toast(t("toastConn") + ssid + (band ? ` (${band})` : "") + "...", 8000);
   const r = await fetch("/api/connect", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({ssid, password})
+    body: JSON.stringify({ssid, password, bssid, band})
   });
   const j = await r.json();
   toast(j.message || (j.ok ? t("connected") : "Error"), 4000);

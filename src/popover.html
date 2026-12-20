@@ -248,7 +248,7 @@ async function onNetClick(n) {
   }
   if (n.security === "Aberta" || n.saved) {
     document.getElementById("sub").textContent = "Conectando...";
-    await fetch("/api/connect", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ ssid: n.ssid, password: "" }) });
+    await fetch("/api/connect", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ ssid: n.ssid, password: "", bssid: n.bssid || "", band: n.band || "" }) });
     loadAll(false);
   } else {
     nativeMsg("open");
