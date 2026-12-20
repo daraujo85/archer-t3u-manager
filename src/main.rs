@@ -187,6 +187,37 @@ struct QrResponse {
     message: String,
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+struct ChannelAp {
+    ssid: String,
+    bssid: String,
+    chan: u32,
+    band: String,
+    signal: u8,
+    in_use: bool,
+}
+
+#[derive(Serialize)]
+struct ChannelScore {
+    chan: u32,
+    ap_count: usize,
+    interference: u32,
+    peak_signal: u8,
+    status: String,
+}
+
+#[derive(Serialize)]
+struct ChannelAnalysis {
+    aps_2g: Vec<ChannelAp>,
+    aps_5g: Vec<ChannelAp>,
+    scores_2g: Vec<ChannelScore>,
+    scores_5g: Vec<ChannelScore>,
+    best_2g: u32,
+    best_5g: u32,
+    best_2g_score: u32,
+    best_5g_score: u32,
+}
+
 #[derive(Deserialize)]
 struct ConnectReq {
     ssid: String,
@@ -889,6 +920,187 @@ print(m.group(1) if m else "0")
     })
 }
 
+async fn api_channels(Query(q): Query<NetworksQuery>) -> impl IntoResponse {
+    let empty = ChannelAnalysis {
+        aps_2g: vec![],
+        aps_5g: vec![],
+        scores_2g: vec![],
+        scores_5g: vec![],
+        best_2g: 1,
+        best_5g: 36,
+        best_2g_score: 0,
+        best_5g_score: 0,
+    };
+    if !is_vm_running().await || !is_port_open(2222).await {
+        return Json(empty);
+    }
+
+    let rescan_flag = if q.rescan.unwrap_or(0) == 1 { "1" } else { "0" };
+    let script = format!(
+        r#"python3 -c '
+import json, re, subprocess, time
+def run(cmd, t=8):
+    try:
+        return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL, timeout=t)
+    except Exception:
+        return ""
+iface = None
+for line in run(["nmcli", "-t", "-f", "DEVICE,TYPE", "device"]).splitlines():
+    p = line.split(":")
+    if len(p) >= 2 and p[1] == "wifi":
+        iface = p[0]
+        break
+if not iface:
+    print("[]")
+    raise SystemExit
+if "{rescan_flag}" == "1":
+    run(["sudo", "nmcli", "device", "wifi", "rescan", "ifname", iface], 10)
+    time.sleep(2.5)
+out = run(["nmcli", "-t", "-f", "IN-USE,SSID,BSSID,CHAN,FREQ,SIGNAL", "device", "wifi", "list", "ifname", iface])
+aps = []
+for line in out.splitlines():
+    parts = re.split(r"(?<!\\):", line)
+    if len(parts) < 6: continue
+    in_use = parts[0].strip() == "*"
+    ssid = parts[1].replace(r"\:", ":").strip() or "(Oculta)"
+    bssid = parts[2].replace(r"\:", ":").strip()
+    ch_s = parts[3].strip()
+    freq = parts[4].strip()
+    if not ch_s.isdigit(): continue
+    chan = int(ch_s)
+    try: sig = int(parts[5].strip())
+    except ValueError: sig = 0
+    band = "5 GHz" if (freq.startswith("5") or chan > 14) else "2.4 GHz"
+    aps.append({{"ssid": ssid, "bssid": bssid, "chan": chan, "band": band, "signal": sig, "in_use": in_use}})
+print(json.dumps(aps))
+'"#
+    );
+
+    let all_aps: Vec<ChannelAp> = match ssh_vm(&script, 14).await {
+        Ok(out) => serde_json::from_str(&out).unwrap_or_default(),
+        Err(_) => vec![],
+    };
+
+    let aps_2g: Vec<ChannelAp> = all_aps
+        .iter()
+        .filter(|a| a.band == "2.4 GHz" && a.chan >= 1 && a.chan <= 13)
+        .cloned()
+        .collect();
+    let aps_5g: Vec<ChannelAp> = all_aps
+        .iter()
+        .filter(|a| a.band == "5 GHz")
+        .cloned()
+        .collect();
+
+    // Score 2.4 GHz channels 1..=13 with 20MHz adjacent-channel overlap weighting
+    let mut scores_2g = Vec::new();
+    for ch in 1u32..=13 {
+        let mut load: f64 = 0.0;
+        let mut ap_count = 0usize;
+        let mut peak = 0u8;
+        for ap in &aps_2g {
+            let dist = (ap.chan as i32 - ch as i32).abs();
+            if dist == 0 {
+                ap_count += 1;
+                peak = peak.max(ap.signal);
+            }
+            if dist < 5 {
+                let weight = 1.0 - (dist as f64) / 5.0;
+                // Exclude our own connected AP slightly less? Keep all RF energy accurately
+                load += (ap.signal as f64) * weight;
+            }
+        }
+        let interference = load.round() as u32;
+        let status = if interference == 0 {
+            "free"
+        } else if interference < 90 {
+            "good"
+        } else if interference < 190 {
+            "moderate"
+        } else {
+            "congested"
+        };
+        scores_2g.push(ChannelScore {
+            chan: ch,
+            ap_count,
+            interference,
+            peak_signal: peak,
+            status: status.to_string(),
+        });
+    }
+
+    // Recommend best non-overlapping 2.4 GHz channel among 1, 6, 11
+    let (best_2g, best_2g_score) = [1u32, 6, 11]
+        .iter()
+        .map(|&ch| {
+            let sc = scores_2g
+                .iter()
+                .find(|s| s.chan == ch)
+                .map(|s| s.interference)
+                .unwrap_or(0);
+            (ch, sc)
+        })
+        .min_by_key(|&(_, sc)| sc)
+        .unwrap_or((1, 0));
+
+    // Score standard non-DFS 5 GHz channels (UNII-1 + UNII-3)
+    let chans_5g: [u32; 9] = [36, 40, 44, 48, 149, 153, 157, 161, 165];
+    let mut scores_5g = Vec::new();
+    for &ch in &chans_5g {
+        let mut load: f64 = 0.0;
+        let mut ap_count = 0usize;
+        let mut peak = 0u8;
+        for ap in &aps_5g {
+            if ap.chan == ch {
+                ap_count += 1;
+                peak = peak.max(ap.signal);
+                load += ap.signal as f64;
+            } else {
+                // 80 MHz block adjacency (36-48 share one 80MHz block; 149-161 share one 80MHz block)
+                let same_80_low = (36..=48).contains(&ch) && (36..=48).contains(&ap.chan);
+                let same_80_high = (149..=161).contains(&ch) && (149..=161).contains(&ap.chan);
+                if same_80_low || same_80_high {
+                    load += (ap.signal as f64) * 0.35;
+                }
+            }
+        }
+        let interference = load.round() as u32;
+        let status = if interference == 0 {
+            "free"
+        } else if interference < 70 {
+            "good"
+        } else if interference < 150 {
+            "moderate"
+        } else {
+            "congested"
+        };
+        scores_5g.push(ChannelScore {
+            chan: ch,
+            ap_count,
+            interference,
+            peak_signal: peak,
+            status: status.to_string(),
+        });
+    }
+
+    let (best_5g, best_5g_score) = scores_5g
+        .iter()
+        .min_by_key(|s| (s.interference, s.ap_count))
+        .map(|s| (s.chan, s.interference))
+        .unwrap_or((36, 0));
+
+    Json(ChannelAnalysis {
+        aps_2g,
+        aps_5g,
+        scores_2g,
+        scores_5g,
+        best_2g,
+        best_5g,
+        best_2g_score,
+        best_5g_score,
+    })
+}
+
 fn escape_wifi_qr(s: &str) -> String {
     s.replace('\\', "\\\\")
         .replace(';', "\\;")
@@ -995,6 +1207,7 @@ async fn main() {
         .route("/popover", get(popover_page))
         .route("/api/state", get(api_state))
         .route("/api/networks", get(api_networks))
+        .route("/api/channels", get(api_channels))
         .route("/api/wifi/qr", get(api_wifi_qr))
         .route("/api/vm/start", post(api_vm_start))
         .route("/api/vm/stop", post(api_vm_stop))
