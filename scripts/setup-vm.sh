@@ -72,9 +72,9 @@ write_files:
   - path: /etc/modprobe.d/rtw88.conf
     content: |
       options rtw88_usb switch_usb_mode=0
-      options rtw88_core disable_lps_deep=y
+      options rtw88_core disable_lps_deep=y support_bf=n
       options rtw_usb switch_usb_mode=0
-      options rtw_core disable_lps_deep=y
+      options rtw_core disable_lps_deep=y support_bf=n
   - path: /etc/modprobe.d/cfg80211.conf
     content: |
       options cfg80211 ieee80211_regdom=${REGDOM}
@@ -121,6 +121,88 @@ write_files:
 
       [Install]
       WantedBy=multi-user.target
+  - path: /usr/local/bin/t3u-watchdog.py
+    permissions: '0755'
+    content: |
+      #!/usr/bin/env python3
+      import fcntl, glob, os, subprocess, time
+
+      USBDEVFS_RESET = 21780
+
+      def find_t3u_dev():
+          for d in glob.glob("/sys/bus/usb/devices/*"):
+              v, p = d + "/idVendor", d + "/idProduct"
+              try:
+                  if open(v).read().strip() == "2357" and open(p).read().strip() == "0138":
+                      bus = int(open(d + "/busnum").read().strip())
+                      dev = int(open(d + "/devnum").read().strip())
+                      return f"/dev/bus/usb/{bus:03d}/{dev:03d}"
+              except Exception:
+                  pass
+          return None
+
+      def has_wifi_iface():
+          return any(os.path.exists(d + "/wireless") for d in glob.glob("/sys/class/net/*"))
+
+      def recover(reason):
+          print(f"[t3u-watchdog] Recovering Archer T3U Plus ({reason})...", flush=True)
+          dev = find_t3u_dev()
+          if dev:
+              try:
+                  fd = os.open(dev, os.O_WRONLY)
+                  fcntl.ioctl(fd, USBDEVFS_RESET, 0)
+                  os.close(fd)
+              except Exception as e:
+                  print(f"[t3u-watchdog] USBDEVFS_RESET error: {e}", flush=True)
+          time.sleep(1.0)
+          subprocess.run(["modprobe", "-r", "rtw_8822bu"], capture_output=True)
+          time.sleep(0.8)
+          subprocess.run(["modprobe", "rtw_8822bu"], capture_output=True)
+          print("[t3u-watchdog] Recovery complete, waiting 15s for NM reconnect...", flush=True)
+          time.sleep(15.0)
+
+      out0 = subprocess.check_output(["dmesg"], text=True, errors="replace")
+      last_err_count = out0.count("usb write 1 fail, status: -71") + out0.count("failed to leave ips state")
+      missing_iface_ticks = 0
+
+      while True:
+          try:
+              out = subprocess.check_output(["dmesg"], text=True, errors="replace")
+              err_count = out.count("usb write 1 fail, status: -71") + out.count("failed to leave ips state")
+              if err_count - last_err_count >= 3:
+                  last_err_count = err_count
+                  recover(f"rtw_8822bu USB -71/IPS stall detected (total={err_count})")
+                  out2 = subprocess.check_output(["dmesg"], text=True, errors="replace")
+                  last_err_count = out2.count("usb write 1 fail, status: -71") + out2.count("failed to leave ips state")
+                  missing_iface_ticks = 0
+                  continue
+              last_err_count = err_count
+
+              if find_t3u_dev() and not has_wifi_iface():
+                  missing_iface_ticks += 1
+                  if missing_iface_ticks >= 2:
+                      missing_iface_ticks = 0
+                      recover("USB device present but Wi-Fi interface missing (probe -114)")
+                      continue
+              else:
+                  missing_iface_ticks = 0
+          except Exception as e:
+              print(f"[t3u-watchdog] loop error: {e}", flush=True)
+          time.sleep(5.0)
+  - path: /etc/systemd/system/t3u-watchdog.service
+    content: |
+      [Unit]
+      Description=Archer T3U Plus USB Stall Watchdog
+      After=NetworkManager.service
+
+      [Service]
+      Type=simple
+      ExecStart=/usr/bin/python3 /usr/local/bin/t3u-watchdog.py
+      Restart=always
+      RestartSec=3
+
+      [Install]
+      WantedBy=multi-user.target
 
 runcmd:
   - apt-get update
@@ -128,7 +210,7 @@ runcmd:
   - modprobe tcp_bbr || true
   - sysctl --system || true
   - systemctl daemon-reload
-  - systemctl enable --now NetworkManager wifi-t3u-socks.service
+  - systemctl enable --now NetworkManager wifi-t3u-socks.service t3u-watchdog.service
   - nmcli connection modify 'Wired connection 1' ipv4.route-metric 1000 || true
 EOF
 

@@ -814,13 +814,38 @@ async fn api_usb_attach() -> impl IntoResponse {
     }
     let attach = vm_bundle_dir().join("attach-t3u.sh");
     match run_cmd("bash", &[&attach.to_string_lossy()], 6).await {
-        Ok(_) => (
-            StatusCode::OK,
-            Json(ActionResult {
-                ok: true,
-                message: "Adaptador USB 2357:0138 anexado na VM!".to_string(),
-            }),
-        ),
+        Ok(_) => {
+            if is_port_open(2222).await {
+                // If rtw_8822bu probe failed (-114) after a USB -71 stall, reset USB and reload driver
+                let recover = r#"python3 -c '
+import fcntl, glob, os, subprocess, time
+time.sleep(1.5)
+if any(os.path.exists(d + "/wireless") for d in glob.glob("/sys/class/net/*")):
+    raise SystemExit
+for d in glob.glob("/sys/bus/usb/devices/*"):
+    v, p = d + "/idVendor", d + "/idProduct"
+    if os.path.exists(v) and open(v).read().strip() == "2357" and open(p).read().strip() == "0138":
+        bus = int(open(d + "/busnum").read().strip())
+        dev = int(open(d + "/devnum").read().strip())
+        fd = os.open(f"/dev/bus/usb/{bus:03d}/{dev:03d}", os.O_WRONLY)
+        fcntl.ioctl(fd, 21780, 0)
+        os.close(fd)
+        time.sleep(1.0)
+        subprocess.run(["sudo", "modprobe", "-r", "rtw_8822bu"], capture_output=True)
+        time.sleep(0.5)
+        subprocess.run(["sudo", "modprobe", "rtw_8822bu"], capture_output=True)
+        break
+'"#;
+                let _ = ssh_vm(&format!("sudo {recover}"), 12).await;
+            }
+            (
+                StatusCode::OK,
+                Json(ActionResult {
+                    ok: true,
+                    message: "Adaptador USB 2357:0138 anexado na VM!".to_string(),
+                }),
+            )
+        }
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(ActionResult {
