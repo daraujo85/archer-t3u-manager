@@ -221,6 +221,8 @@ struct ChannelAp {
     band: String,
     signal: u8,
     in_use: bool,
+    #[serde(default)]
+    is_yours: bool,
 }
 
 #[derive(Serialize)]
@@ -245,6 +247,10 @@ struct ChannelAnalysis {
     current_ssid: String,
     current_band: String,
     current_chan: Option<u32>,
+    yours_2g_ssid: String,
+    yours_2g_chan: Option<u32>,
+    yours_5g_ssid: String,
+    yours_5g_chan: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -998,6 +1004,10 @@ async fn api_channels(Query(q): Query<NetworksQuery>) -> impl IntoResponse {
         current_ssid: String::new(),
         current_band: String::new(),
         current_chan: None,
+        yours_2g_ssid: String::new(),
+        yours_2g_chan: None,
+        yours_5g_ssid: String::new(),
+        yours_5g_chan: None,
     };
     if !is_vm_running().await || !is_port_open(2222).await {
         return Json(empty);
@@ -1024,6 +1034,11 @@ if not iface:
 if "{rescan_flag}" == "1":
     run(["sudo", "nmcli", "device", "wifi", "rescan", "ifname", iface], 10)
     time.sleep(2.5)
+saved_set = set()
+for line in run(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"]).splitlines():
+    p = line.split(":")
+    if len(p) >= 2 and "wireless" in p[-1]:
+        saved_set.add(":".join(p[:-1]).strip())
 out = run(["nmcli", "-t", "-f", "IN-USE,SSID,BSSID,CHAN,FREQ,SIGNAL", "device", "wifi", "list", "ifname", iface])
 aps = []
 for line in out.splitlines():
@@ -1039,15 +1054,24 @@ for line in out.splitlines():
     try: sig = int(parts[5].strip())
     except ValueError: sig = 0
     band = "5 GHz" if (freq.startswith("5") or chan > 14) else "2.4 GHz"
-    aps.append({{"ssid": ssid, "bssid": bssid, "chan": chan, "band": band, "signal": sig, "in_use": in_use}})
+    is_yours = in_use or (ssid in saved_set)
+    aps.append({{"ssid": ssid, "bssid": bssid, "chan": chan, "band": band, "signal": sig, "in_use": in_use, "is_yours": is_yours}})
 print(json.dumps(aps))
 '"#
     );
 
-    let all_aps: Vec<ChannelAp> = match ssh_vm(&script, 14).await {
+    let mut all_aps: Vec<ChannelAp> = match ssh_vm(&script, 14).await {
         Ok(out) => serde_json::from_str(&out).unwrap_or_default(),
         Err(_) => vec![],
     };
+
+    // Also mark virtual/hidden BSSIDs sharing the same physical radio MAC as any of your own APs
+    let owned_seeds: Vec<ChannelAp> = all_aps.iter().filter(|a| a.is_yours).cloned().collect();
+    for ap in &mut all_aps {
+        if !ap.is_yours && owned_seeds.iter().any(|own| is_same_router(ap, Some(own))) {
+            ap.is_yours = true;
+        }
+    }
 
     let aps_2g: Vec<ChannelAp> = all_aps
         .iter()
@@ -1065,14 +1089,29 @@ print(json.dumps(aps))
     let current_band = current_ap.map(|a| a.band.clone()).unwrap_or_default();
     let current_chan = current_ap.map(|a| a.chan);
 
-    // Score 2.4 GHz channels 1..=13 using NEIGHBOR APs only (excluding your own router & its virtual/hidden BSSIDs)
+    // Find your primary AP on 2.4 GHz and on 5 GHz (prefer in_use, then strongest named saved AP)
+    let yours_2g = aps_2g
+        .iter()
+        .filter(|a| a.is_yours && a.ssid != "(Oculta)")
+        .max_by_key(|a| (a.in_use, a.signal));
+    let yours_2g_ssid = yours_2g.map(|a| a.ssid.clone()).unwrap_or_default();
+    let yours_2g_chan = yours_2g.map(|a| a.chan);
+
+    let yours_5g = aps_5g
+        .iter()
+        .filter(|a| a.is_yours && a.ssid != "(Oculta)")
+        .max_by_key(|a| (a.in_use, a.signal));
+    let yours_5g_ssid = yours_5g.map(|a| a.ssid.clone()).unwrap_or_default();
+    let yours_5g_chan = yours_5g.map(|a| a.chan);
+
+    // Score 2.4 GHz channels 1..=13 using NEIGHBOR APs only (excluding your own routers & their virtual BSSIDs)
     let mut scores_2g = Vec::new();
     for ch in 1u32..=13 {
         let mut load: f64 = 0.0;
         let mut ap_count = 0usize;
         let mut peak = 0u8;
         for ap in &aps_2g {
-            if is_same_router(ap, current_ap) {
+            if ap.is_yours {
                 continue;
             }
             let dist = (ap.chan as i32 - ch as i32).abs();
@@ -1104,7 +1143,7 @@ print(json.dumps(aps))
         });
     }
 
-    // Recommend best non-overlapping 2.4 GHz channel among 1, 6, 11 (prefer current on tie)
+    // Recommend best non-overlapping 2.4 GHz channel among 1, 6, 11 (prefer your current 2.4G channel on tie)
     let (best_2g, best_2g_score) = [1u32, 6, 11]
         .iter()
         .map(|&ch| {
@@ -1113,11 +1152,7 @@ print(json.dumps(aps))
                 .find(|s| s.chan == ch)
                 .map(|s| s.interference)
                 .unwrap_or(0);
-            let not_current = if current_band == "2.4 GHz" && current_chan == Some(ch) {
-                0u8
-            } else {
-                1u8
-            };
+            let not_current = if yours_2g_chan == Some(ch) { 0u8 } else { 1u8 };
             (ch, sc, not_current)
         })
         .min_by_key(|&(_, sc, nc)| (sc, nc))
@@ -1132,7 +1167,7 @@ print(json.dumps(aps))
         let mut ap_count = 0usize;
         let mut peak = 0u8;
         for ap in &aps_5g {
-            if is_same_router(ap, current_ap) {
+            if ap.is_yours {
                 continue;
             }
             if ap.chan == ch {
@@ -1167,15 +1202,11 @@ print(json.dumps(aps))
         });
     }
 
-    // Prefer current channel on tie (no unnecessary channel change!)
+    // Prefer your current 5G channel on tie (no unnecessary channel change!)
     let (best_5g, best_5g_score) = scores_5g
         .iter()
         .min_by_key(|s| {
-            let not_current = if current_band == "5 GHz" && current_chan == Some(s.chan) {
-                0u8
-            } else {
-                1u8
-            };
+            let not_current = if yours_5g_chan == Some(s.chan) { 0u8 } else { 1u8 };
             (s.interference, s.ap_count, not_current)
         })
         .map(|s| (s.chan, s.interference))
@@ -1193,6 +1224,10 @@ print(json.dumps(aps))
         current_ssid,
         current_band,
         current_chan,
+        yours_2g_ssid,
+        yours_2g_chan,
+        yours_5g_ssid,
+        yours_5g_chan,
     })
 }
 
