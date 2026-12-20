@@ -29,6 +29,14 @@ fn ssh_key_path() -> PathBuf {
     home_dir().join(".ssh/wifi_t3u_ed25519")
 }
 
+fn app_data_dir() -> PathBuf {
+    home_dir().join("Library/Application Support/ArcherT3UManager")
+}
+
+fn history_file_path() -> PathBuf {
+    app_data_dir().join("history.json")
+}
+
 async fn run_cmd(prog: &str, args: &[&str], timeout_secs: u64) -> Result<String, String> {
     let fut = Command::new(prog)
         .args(args)
@@ -150,6 +158,24 @@ struct WifiNetwork {
     rate: String,
     signal: u8,
     security: String,
+    #[serde(default)]
+    saved: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct HistoryEntry {
+    #[serde(default)]
+    date: String,
+    time: String,
+    #[serde(default)]
+    ip: String,
+    ssid: String,
+    #[serde(default)]
+    band: String,
+    dbm: Option<i32>,
+    dl: String,
+    ul: String,
+    ping: String,
 }
 
 #[derive(Serialize)]
@@ -564,6 +590,11 @@ if not iface:
 if "{rescan_flag}" == "1":
     run(["sudo", "nmcli", "device", "wifi", "rescan", "ifname", iface], 10)
     import time; time.sleep(2.5)
+saved_set = set()
+for line in run(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"]).splitlines():
+    p = line.split(":")
+    if len(p) >= 2 and "wireless" in p[-1]:
+        saved_set.add(":".join(p[:-1]).strip())
 out = run(["nmcli", "-t", "-f", "IN-USE,SSID,BSSID,CHAN,FREQ,RATE,SIGNAL,SECURITY", "device", "wifi", "list", "ifname", iface])
 seen = {{}}
 for line in out.splitlines():
@@ -581,7 +612,7 @@ for line in out.splitlines():
     sec = parts[7].strip() or "Aberta"
     band = "5 GHz" if (freq.startswith("5") or (chan.isdigit() and int(chan) > 14)) else "2.4 GHz"
     key = (ssid, band)
-    entry = {{"in_use": in_use, "ssid": ssid, "bssid": bssid, "chan": chan, "band": band, "rate": rate, "signal": signal, "security": sec}}
+    entry = {{"in_use": in_use, "ssid": ssid, "bssid": bssid, "chan": chan, "band": band, "rate": rate, "signal": signal, "security": sec, "saved": ssid in saved_set}}
     if key not in seen or in_use or signal > seen[key]["signal"]:
         seen[key] = entry
 print(json.dumps(sorted(seen.values(), key=lambda x: (not x["in_use"], -x["signal"]))))
@@ -726,12 +757,21 @@ for line in out.splitlines():
 if not iface:
     print(json.dumps({{"ok": False, "message": "Interface Wi-Fi nao encontrada"}}))
     raise SystemExit
-# Remove stale/incomplete NM profile for this SSID to avoid key-mgmt missing error
-subprocess.run(["sudo", "nmcli", "connection", "delete", "id", ssid], capture_output=True)
-cmd = ["sudo", "nmcli", "device", "wifi", "connect", ssid, "ifname", iface]
-if password:
-    cmd += ["password", password]
-p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+
+# Check if a saved profile already exists for this SSID
+has_saved = subprocess.run(["sudo", "nmcli", "connection", "show", ssid], capture_output=True).returncode == 0
+
+if not password and has_saved:
+    # 1-click reconnect using existing saved NetworkManager profile
+    p = subprocess.run(["sudo", "nmcli", "connection", "up", "id", ssid, "ifname", iface], capture_output=True, text=True, timeout=30)
+else:
+    if has_saved and password:
+        # User supplied a new password — replace stale/incomplete profile cleanly
+        subprocess.run(["sudo", "nmcli", "connection", "delete", "id", ssid], capture_output=True)
+    cmd = ["sudo", "nmcli", "device", "wifi", "connect", ssid, "ifname", iface]
+    if password:
+        cmd += ["password", password]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
 if p.returncode == 0:
     subprocess.run(["sudo", "nmcli", "connection", "modify", ssid, "ipv4.route-metric", "100"], capture_output=True)
     subprocess.run(["sudo", "nmcli", "device", "reapply", iface], capture_output=True)
@@ -923,6 +963,28 @@ print(m.group(1) if m else "0")
     })
 }
 
+fn is_same_router(ap: &ChannelAp, current: Option<&ChannelAp>) -> bool {
+    if ap.in_use {
+        return true;
+    }
+    let Some(cur) = current else {
+        return false;
+    };
+    if !cur.ssid.is_empty() && cur.ssid != "(Oculta)" && ap.ssid == cur.ssid {
+        return true;
+    }
+    // Same physical radio virtual BSSIDs (e.g. 88:C3:97:CA:FE:27 and 8E:C3:97:CA:FE:27,
+    // or consecutive last-byte BSSIDs like ...:FE:27 and ...:FE:28)
+    let a = ap.bssid.to_uppercase();
+    let c = cur.bssid.to_uppercase();
+    if a.len() == 17 && c.len() == 17 {
+        if a[3..] == c[3..] || a[..14] == c[..14] {
+            return true;
+        }
+    }
+    false
+}
+
 async fn api_channels(Query(q): Query<NetworksQuery>) -> impl IntoResponse {
     let empty = ChannelAnalysis {
         aps_2g: vec![],
@@ -1003,14 +1065,14 @@ print(json.dumps(aps))
     let current_band = current_ap.map(|a| a.band.clone()).unwrap_or_default();
     let current_chan = current_ap.map(|a| a.chan);
 
-    // Score 2.4 GHz channels 1..=13 using NEIGHBOR APs only (excluding your own connected AP)
+    // Score 2.4 GHz channels 1..=13 using NEIGHBOR APs only (excluding your own router & its virtual/hidden BSSIDs)
     let mut scores_2g = Vec::new();
     for ch in 1u32..=13 {
         let mut load: f64 = 0.0;
         let mut ap_count = 0usize;
         let mut peak = 0u8;
         for ap in &aps_2g {
-            if ap.in_use {
+            if is_same_router(ap, current_ap) {
                 continue;
             }
             let dist = (ap.chan as i32 - ch as i32).abs();
@@ -1070,7 +1132,7 @@ print(json.dumps(aps))
         let mut ap_count = 0usize;
         let mut peak = 0u8;
         for ap in &aps_5g {
-            if ap.in_use {
+            if is_same_router(ap, current_ap) {
                 continue;
             }
             if ap.chan == ch {
@@ -1227,6 +1289,46 @@ else:
     })
 }
 
+fn load_history_from_disk() -> Vec<HistoryEntry> {
+    let path = history_file_path();
+    if let Ok(raw) = std::fs::read_to_string(&path)
+        && let Ok(list) = serde_json::from_str::<Vec<HistoryEntry>>(&raw)
+    {
+        return list;
+    }
+    Vec::new()
+}
+
+fn save_history_to_disk(list: &[HistoryEntry]) {
+    let dir = app_data_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(raw) = serde_json::to_string_pretty(list) {
+        let _ = std::fs::write(history_file_path(), raw);
+    }
+}
+
+async fn api_history_get() -> impl IntoResponse {
+    Json(load_history_from_disk())
+}
+
+async fn api_history_add(Json(entry): Json<HistoryEntry>) -> impl IntoResponse {
+    let mut list = load_history_from_disk();
+    list.insert(0, entry);
+    if list.len() > 100 {
+        list.truncate(100);
+    }
+    save_history_to_disk(&list);
+    Json(list)
+}
+
+async fn api_history_clear() -> impl IntoResponse {
+    save_history_to_disk(&[]);
+    Json(ActionResult {
+        ok: true,
+        message: "Histórico limpo.".to_string(),
+    })
+}
+
 #[tokio::main]
 async fn main() {
     let base_path = std::env::var("PATH").unwrap_or_default();
@@ -1242,6 +1344,7 @@ async fn main() {
         .route("/api/networks", get(api_networks))
         .route("/api/channels", get(api_channels))
         .route("/api/wifi/qr", get(api_wifi_qr))
+        .route("/api/history", get(api_history_get).post(api_history_add).delete(api_history_clear))
         .route("/api/vm/start", post(api_vm_start))
         .route("/api/vm/stop", post(api_vm_stop))
         .route("/api/usb/attach", post(api_usb_attach))

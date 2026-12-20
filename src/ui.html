@@ -1801,17 +1801,49 @@ function applyLang() {
   renderHistory();
 }
 
-function saveHistory(entry) {
-  speedHistory.unshift(entry);
-  if (speedHistory.length > 40) speedHistory = speedHistory.slice(0, 40);
-  localStorage.setItem("t3u_speed_hist", JSON.stringify(speedHistory));
-  renderHistory();
+async function initHistory() {
+  try {
+    const r = await fetch("/api/history");
+    const diskList = await r.json();
+    if (Array.isArray(diskList) && diskList.length) {
+      speedHistory = diskList;
+      localStorage.setItem("t3u_speed_hist", JSON.stringify(speedHistory));
+      renderHistory();
+      return;
+    }
+    // Migrate existing localStorage entries to disk once so nothing is lost
+    if (speedHistory.length) {
+      for (const item of [...speedHistory].reverse()) {
+        await fetch("/api/history", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(item)
+        });
+      }
+      renderHistory();
+    }
+  } catch(_) {}
 }
 
-function clearHistory() {
+async function saveHistory(entry) {
+  speedHistory.unshift(entry);
+  if (speedHistory.length > 100) speedHistory = speedHistory.slice(0, 100);
+  localStorage.setItem("t3u_speed_hist", JSON.stringify(speedHistory));
+  renderHistory();
+  try {
+    await fetch("/api/history", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(entry)
+    });
+  } catch(_) {}
+}
+
+async function clearHistory() {
   speedHistory = [];
   localStorage.removeItem("t3u_speed_hist");
   renderHistory();
+  try { await fetch("/api/history", { method: "DELETE" }); } catch(_) {}
 }
 
 let lastRxBytes = null;
@@ -2012,7 +2044,7 @@ function renderNetworks() {
           </svg>
         </div>
         <div>
-          <div class="net-ssid">${n.ssid}</div>
+          <div class="net-ssid">${n.ssid} ${n.saved && !n.in_use ? `<span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:99px;background:#EEF2FF;color:var(--royal-2);margin-left:5px;">${lang==="en"?"Saved":"Salva"}</span>` : ""}</div>
           <div class="net-sub">${n.band} · Ch ${n.chan} · ${n.security === "Aberta" ? t("openSec") : n.security}</div>
         </div>
       </div>
@@ -2089,13 +2121,14 @@ function openNetModal(n) {
   const wrap = document.getElementById("mPassWrap");
   pass.value = "";
   pass.type = "password";
+  pass.placeholder = n.saved ? (lang === "en" ? "Saved password (leave blank to connect)" : "Senha salva (deixe vazio para conectar)") : t("passPlaceholder");
   document.getElementById("eyeIco").innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
   wrap.style.display = (n.in_use || n.security === "Aberta") ? "none" : "block";
   document.getElementById("mQrBox").style.display = "none";
   document.getElementById("mDiscBtn").style.display = n.in_use ? "inline-block" : "none";
   document.getElementById("mConnBtn").style.display = n.in_use ? "none" : "inline-block";
   document.getElementById("modalBg").style.display = "flex";
-  if (n.in_use) {
+  if (n.in_use || n.saved) {
     loadQrForModal(n.ssid);
   } else if (n.security !== "Aberta") {
     setTimeout(() => pass.focus(), 40);
@@ -2195,6 +2228,7 @@ function refreshAll(rescan=false) {
 }
 
 applyLang();
+initHistory();
 refreshAll(false);
 
 // Unified titlebar: drag the window from any non-interactive spot in the top 54px
